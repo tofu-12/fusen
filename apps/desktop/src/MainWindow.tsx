@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { DocumentState } from "./bindings/DocumentState";
 import type { FileEntry } from "./bindings/FileEntry";
@@ -13,7 +13,7 @@ import FileTree from "./components/FileTree/FileTree";
 import FusenPanel, { type Composer } from "./components/FusenPanel/FusenPanel";
 import SettingsView from "./components/Settings/SettingsView";
 import TabBar from "./components/TabBar/TabBar";
-import { CheckIcon, CopyIcon, GearIcon } from "./components/icons";
+import { CheckIcon, CopyIcon, GearIcon, FolderTreeIcon, StickyNoteIcon } from "./components/icons";
 import * as api from "./lib/commands";
 import { locate } from "./lib/fusen";
 import type { LinkTarget } from "./lib/links";
@@ -40,6 +40,11 @@ export default function MainWindow() {
   const [doc, setDoc] = useState<DocumentState | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [fusenOpen, setFusenOpen] = useState(true);
+  // The fusen panel was opened only to write a new fusen, and closes again
+  // once it is saved or cancelled.
+  const [fusenOpenedForComposer, setFusenOpenedForComposer] = useState(false);
+  const fusenPanelRef = useRef<HTMLElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [scrollRequest, setScrollRequest] = useState<{ id: string; nonce: number } | null>(null);
   // A heading to scroll to once the document at `path` is shown.
@@ -273,13 +278,20 @@ export default function MainWindow() {
     (kind: string, anchor: NewAnchor | null, target?: FusenTarget) => {
       if (!doc) return;
       changeTab(doc.path, (t) => ({ ...t, preview: false }));
+      if (!fusenOpen) {
+        setFusenOpen(true);
+        setFusenOpenedForComposer(true);
+      }
+      // A selected fusen scrolls its card into view, and would scroll the
+      // panel away from the new fusen at its top.
+      setSelectedId(null);
       setComposer(
         target
           ? { kind, anchor, docHash: target.hash, path: target.path }
           : { kind, anchor, docHash: doc.hash },
       );
     },
-    [doc, changeTab],
+    [doc, changeTab, fusenOpen],
   );
 
   /** Opens a document that the current one includes, and selects a fusen on it. */
@@ -303,6 +315,18 @@ export default function MainWindow() {
     if (doc.fusen.some((f) => f.id === pending.id)) selectFusen(pending.id, true);
   }, [doc, selectFusen]);
 
+  // The new fusen is written at the top of the panel, so show the top.
+  const composing = composer !== null;
+  useEffect(() => {
+    if (composing) fusenPanelRef.current?.scrollTo({ top: 0 });
+  }, [composing]);
+
+  useEffect(() => {
+    if (composer === null && fusenOpenedForComposer) {
+      setFusenOpen(false);
+      setFusenOpenedForComposer(false);
+    }
+  }, [composer, fusenOpenedForComposer]);
 
   // A fusen deleted elsewhere (for example with git) cannot stay in edit mode.
   useEffect(() => {
@@ -471,64 +495,65 @@ export default function MainWindow() {
           {showSettings && settingsView ? (
             settingsView
           ) : (
-            <>
-              <TabBar
-                tabs={tabs.tabs}
-                active={currentPath}
-                onActivate={(path) => setTabs((t) => ({ ...t, active: path }))}
-                onPin={(path) => changeTab(path, (t) => ({ ...t, preview: false }))}
-                onClose={requestCloseTab}
+            <div className="min-h-0 flex-1">
+              <DocumentView
+                doc={doc}
+                kinds={kinds}
+                located={located}
+                selectedId={selectedId}
+                scrollRequest={scrollRequest}
+                tabBar={
+                  <TabBar
+                    tabs={tabs.tabs}
+                    active={currentPath}
+                    onActivate={(path) => setTabs((t) => ({ ...t, active: path }))}
+                    onPin={(path) => changeTab(path, (t) => ({ ...t, preview: false }))}
+                    onClose={requestCloseTab}
+                  />
+                }
+                onSelectFusen={(id) => selectFusen(id, false)}
+                canAddFusen={!busy && mode !== "edit"}
+                onAddFusen={startFusen}
+                onAddDocumentFusen={() => startFusen(kinds[0]?.id ?? "comment", null)}
+                anchorRequest={anchorRequest && anchorRequest.path === doc?.path ? anchorRequest : null}
+                onFollowLink={followLink}
+                onOpenFusen={openFusen}
+                onIncludedChange={setIncluded}
+                reloadKey={reloadKey}
+                mode={mode}
+                onModeChange={(m) => {
+                  if (!currentPath) return;
+                  // Editing keeps the tab, like a change in Zed.
+                  changeTab(currentPath, (t) => ({ ...t, mode: m, preview: m === "edit" ? false : t.preview }));
+                }}
+                edit={activeTab?.edit ?? null}
+                dirty={dirty}
+                onEditChange={(text) => {
+                  if (currentPath) changeTab(currentPath, (t) => (t.edit ? { ...t, edit: { ...t.edit, text } } : t));
+                }}
+                onSave={save}
+                onReloadConflict={() => {
+                  if (currentPath)
+                    changeTab(currentPath, (t) => (t.edit?.conflict ? { ...t, edit: editFrom(t.edit.conflict, t.edit) } : t));
+                }}
+                onKeepConflict={() => {
+                  if (currentPath)
+                    changeTab(currentPath, (t) => {
+                      const c = t.edit?.conflict;
+                      return t.edit && c
+                        ? { ...t, edit: { ...t.edit, baseHash: c.hash, baseContent: c.content, conflict: null } }
+                        : t;
+                    });
+                }}
               />
-              <div className="min-h-0 flex-1">
-                <DocumentView
-                  doc={doc}
-                  kinds={kinds}
-                  located={located}
-                  selectedId={selectedId}
-                  scrollRequest={scrollRequest}
-                  sidebarOpen={sidebarOpen}
-                  onToggleSidebar={() => setSidebarOpen((o) => !o)}
-                  onSelectFusen={(id) => selectFusen(id, false)}
-                  canAddFusen={!busy && mode !== "edit"}
-                  onAddFusen={startFusen}
-                  onAddDocumentFusen={() => startFusen(kinds[0]?.id ?? "comment", null)}
-                  anchorRequest={anchorRequest && anchorRequest.path === doc?.path ? anchorRequest : null}
-                  onFollowLink={followLink}
-                  onOpenFusen={openFusen}
-                  onIncludedChange={setIncluded}
-                  reloadKey={reloadKey}
-                  mode={mode}
-                  onModeChange={(m) => {
-                    if (!currentPath) return;
-                    // Editing keeps the tab, like a change in Zed.
-                    changeTab(currentPath, (t) => ({ ...t, mode: m, preview: m === "edit" ? false : t.preview }));
-                  }}
-                  edit={activeTab?.edit ?? null}
-                  dirty={dirty}
-                  onEditChange={(text) => {
-                    if (currentPath) changeTab(currentPath, (t) => (t.edit ? { ...t, edit: { ...t.edit, text } } : t));
-                  }}
-                  onSave={save}
-                  onReloadConflict={() => {
-                    if (currentPath)
-                      changeTab(currentPath, (t) => (t.edit?.conflict ? { ...t, edit: editFrom(t.edit.conflict, t.edit) } : t));
-                  }}
-                  onKeepConflict={() => {
-                    if (currentPath)
-                      changeTab(currentPath, (t) => {
-                        const c = t.edit?.conflict;
-                        return t.edit && c
-                          ? { ...t, edit: { ...t.edit, baseHash: c.hash, baseContent: c.content, conflict: null } }
-                          : t;
-                      });
-                  }}
-                />
-              </div>
-            </>
+            </div>
           )}
         </main>
-        {doc && !showSettings && (
-          <aside className="w-96 shrink-0 overflow-y-auto border-l border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950">
+        {doc && !showSettings && fusenOpen && (
+          <aside
+            ref={fusenPanelRef}
+            className="w-96 shrink-0 overflow-y-auto border-l border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950"
+          >
             <FusenPanel
               doc={doc}
               kinds={kinds}
@@ -547,7 +572,50 @@ export default function MainWindow() {
         )}
       </div>
       {errorBar}
+      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-neutral-200 bg-neutral-50 px-1.5 dark:border-neutral-800 dark:bg-neutral-950">
+        <PanelToggle open={sidebarOpen} label="File list" onToggle={() => setSidebarOpen((o) => !o)}>
+          <FolderTreeIcon />
+        </PanelToggle>
+        <PanelToggle
+          open={fusenOpen}
+          label="Fusen"
+          onToggle={() => {
+            // Opened or closed by hand, the panel stays as the user left it.
+            setFusenOpenedForComposer(false);
+            setFusenOpen((o) => !o);
+          }}
+        >
+          <StickyNoteIcon />
+        </PanelToggle>
+      </footer>
       {discardDialog}
     </div>
+  );
+}
+
+/** A button in the footer that shows or hides a side panel, like the status bar of Zed. */
+function PanelToggle({
+  open,
+  label,
+  onToggle,
+  children,
+}: {
+  open: boolean;
+  label: string;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      aria-pressed={open}
+      aria-label={label}
+      title={`${open ? "Hide" : "Show"} ${label.toLowerCase()}`}
+      className={`flex h-5 w-6 items-center justify-center rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 ${
+        open ? "text-neutral-800 dark:text-neutral-200" : "text-neutral-400 dark:text-neutral-500"
+      }`}
+      onClick={onToggle}
+    >
+      {children}
+    </button>
   );
 }

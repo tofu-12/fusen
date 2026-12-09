@@ -79,3 +79,12 @@ body {
 .prose table.front-matter table {
   margin: 0;
 }
+
+/* The tabs scroll sideways without a scroll bar taking up the header. */
+.tab-scroll {
+  scrollbar-width: none;
+}
+
+.tab-scroll::-webkit-scrollbar {
+  display: none;
+}

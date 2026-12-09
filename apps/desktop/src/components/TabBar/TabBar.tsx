@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { isDirty, type Tab } from "../../lib/tabs";
 
 type Props = {
@@ -10,17 +12,31 @@ type Props = {
 
 const fileName = (path: string) => path.split("/").pop() ?? path;
 
-/** The open documents, like the tabs of Zed. */
+/** The open documents, like the tabs of Zed. They scroll sideways when they do
+ * not fit. */
 export default function TabBar({ tabs, active, onActivate, onPin, onClose }: Props) {
-  if (tabs.length === 0) return null;
-  // Show the folder of tabs that share a file name, such as two README.md.
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Keep the active tab in view, such as one just opened past the right edge.
+  useEffect(() => {
+    if (!active) return;
+    const tab = listRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(active)}"]`);
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active, tabs.length]);
+
+  // Name the tabs that share a file name with their folder, such as two README.md.
   const names = tabs.map((t) => fileName(t.path));
   const shared = (name: string) => names.filter((n) => n === name).length > 1;
 
   return (
     <div
+      ref={listRef}
       role="tablist"
-      className="flex shrink-0 overflow-x-auto border-b border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950"
+      className="tab-scroll flex min-w-0 flex-1 self-stretch overflow-x-auto"
+      onWheel={(e) => {
+        // A mouse wheel scrolls the tabs sideways.
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+      }}
     >
       {tabs.map((tab) => {
         const name = fileName(tab.path);
@@ -30,10 +46,11 @@ export default function TabBar({ tabs, active, onActivate, onPin, onClose }: Pro
         return (
           <div
             key={tab.path}
+            data-path={tab.path}
             role="tab"
             aria-selected={selected}
             title={tab.path}
-            className={`group flex max-w-60 shrink-0 cursor-default items-center gap-1.5 border-r border-neutral-200 py-1.5 pl-3 pr-1.5 text-sm dark:border-neutral-800 ${
+            className={`group flex max-w-60 shrink-0 cursor-default items-center gap-1.5 border-r border-neutral-200 pl-3 pr-1.5 text-sm dark:border-neutral-800 ${
               selected
                 ? "bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100"
                 : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"

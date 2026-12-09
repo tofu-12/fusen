@@ -23,7 +23,7 @@
 
 The left side of the window shows a tree of the documents in the project, Markdown files (`.md`) and AsciiDoc files (`.adoc`, `.asciidoc`), compared without case, and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)).
 
-A button shows or hides the file list. The Copy prompt button at the bottom of the file list copies the prompt for the open fusen in the listed files to the clipboard, like `fusen prompt --copy` (see the [command reference](cli.md#25-fusen-prompt-path)). The Settings button below it opens the settings (see [4](#4-settings)). The version of Fusen is shown below it.
+The button with a folder tree at the bottom left of the window shows or hides the file list (see [6](#6-window)). The Copy prompt button at the bottom of the file list copies the prompt for the open fusen in the listed files to the clipboard, like `fusen prompt --copy` (see the [command reference](cli.md#25-fusen-prompt-path)). The Settings button below it opens the settings (see [4](#4-settings)). The version of Fusen is shown below it.
 
 | Launched with | Files listed | File list |
 |---|---|---|
@@ -37,7 +37,7 @@ A button shows or hides the file list. The Copy prompt button at the bottom of t
 
 ## 2. Document
 
-The center of the window shows the selected file. Its tab is above it (see [2.1](#21-tabs)).
+The center of the window shows the selected file. One row above it holds the tabs on the left (see [2.1](#21-tabs)) and, on the right, the "Add fusen to document" button (Save in the edit view) and the view buttons.
 
 Three icon buttons at the top right switch between the views: a page for Preview, `<>` for Source, and a pen for Edit.
 
@@ -71,7 +71,8 @@ Each open document has a tab above the document, as in Zed.
 - A file that is already open switches to its tab. A new tab is placed to the right of the current tab.
 - Links in the preview open the file in the preview tab. `fusen <path>` opens the file in a tab that stays.
 - Click × on a tab, middle-click the tab, or press ⌘W (File > Close Tab) to close it. Pressing ⌘W when no tab is open closes the window. To close the window with its tabs, use ⇧⌘W (Window > Close Window).
-- Each tab keeps its own view and its unsaved changes. When two tabs have files with the same name, the folder is shown after the name.
+- Each tab keeps its own view and its unsaved changes. When two tabs have files with the same name, the folder is shown after the name. Hover over a tab to see the path of its file.
+- When the tabs do not fit, they scroll sideways, with a trackpad or a mouse wheel. The current tab is scrolled into view.
 - Tabs are not restored when the window is opened again.
 
 ### 2.2 Editing
@@ -130,10 +131,12 @@ To add a fusen on the whole document, click "Add fusen to document" at the top r
 - A fusen records the source text of the selection and its line numbers (see [Fusen Review Format v1](fusen-format/v1.md#23-anchor)).
 - A fusen is recorded with the name in the settings as its author (see [4](#4-settings)). AI agents can add fusen with `fusen add` (see the [command reference](cli.md#28-fusen-add-file-message)).
 - While a new fusen is being written or a fusen is being edited, other fusen cannot be added or edited. Save or cancel it first.
+- The new fusen is written at the top of the fusen list, and the list scrolls to the top to show it. Starting a fusen clears the selected fusen.
+- If the fusen list is hidden, it is shown while the new fusen is written, and hidden again when the fusen is saved or cancelled.
 
 ### 3.2 Fusen list
 
-The right side of the window lists the fusen on the current document. Each fusen is in exactly one of three states, and each state has its own tab.
+The right side of the window lists the fusen on the current document. The button with a sticky note at the bottom right of the window shows or hides it (see [6](#6-window)). Each fusen is in exactly one of three states, and each state has its own tab.
 
 | Tab | State |
 |---|---|
@@ -232,6 +235,7 @@ Adding and changing fusen and replies is saved automatically. Only edits to the 
 - Each window works on its own project and updates when the files in it change.
 - Closing the main window leaves the other windows open. The next `fusen <path>` opens a new main window. Closing the last window quits Fusen.
 - Settings are shared by all windows. Choosing Settings from the menu opens them in the focused window.
+- A bar at the bottom of the window, as in Zed, has a button with a folder tree on the left that shows or hides the file list, and a button with a sticky note on the right that shows or hides the fusen list. The button of a hidden list is dimmed.
 - The window title is `<name> — Fusen`, where `<name>` is the name of the project root directory.
 - If no project is open, for example when Fusen.app is opened from Finder, the window explains how to open one with `fusen`.
 - When an operation fails, for example because a fusen file is invalid, the error is shown at the bottom of the window. Click Dismiss to hide it.
