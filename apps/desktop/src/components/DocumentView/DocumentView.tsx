@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
 
 import type { DocumentState } from "../../bindings/DocumentState";
 import type { Kind } from "../../bindings/Kind";
@@ -37,8 +37,8 @@ export type ViewProps = {
 
 type Props = Omit<ViewProps, "doc" | "onSelection"> & {
   doc: DocumentState | null;
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
+  /** The tabs, shown at the left of the header. */
+  tabBar: ReactNode;
   canAddFusen: boolean;
   /** Starts a fusen on the whole document. */
   onAddDocumentFusen: () => void;
@@ -75,8 +75,7 @@ export default function DocumentView(props: Props) {
     doc,
     kinds,
     located,
-    sidebarOpen,
-    onToggleSidebar,
+    tabBar,
     canAddFusen,
     onAddFusen,
     onAddDocumentFusen,
@@ -99,59 +98,52 @@ export default function DocumentView(props: Props) {
   return (
     <div className="flex h-full flex-col">
       <style>{highlightCss(kinds, located)}</style>
-      <header className="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 px-3 py-2">
-        <button
-          className="rounded px-2 py-1 text-sm text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-          title={sidebarOpen ? "Hide file list" : "Show file list"}
-          onClick={onToggleSidebar}
-        >
-          {sidebarOpen ? "⟨ Files" : "Files ⟩"}
-        </button>
-        <span className="flex-1 truncate text-sm font-medium text-neutral-700 dark:text-neutral-300">
-          {doc?.path ?? ""}
-        </span>
-        {doc && mode === "edit" && (
-          <button
-            disabled={!dirty}
-            title="Save (⌘S)"
-            className="shrink-0 whitespace-nowrap rounded border border-neutral-300 px-2 py-0.5 text-sm text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-            onClick={props.onSave}
-          >
-            {dirty ? "Save" : "Saved"}
-          </button>
-        )}
-        {doc && mode !== "edit" && (
-          <button
-            disabled={!canAddFusen}
-            title={canAddFusen ? undefined : "Save or cancel the fusen you are writing first"}
-            className="shrink-0 whitespace-nowrap rounded border border-neutral-300 px-2 py-0.5 text-sm text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-            onClick={onAddDocumentFusen}
-          >
-            Add fusen to document
-          </button>
-        )}
-        {doc && (
-          <div role="radiogroup" aria-label="View" className="flex rounded-md border border-neutral-200 dark:border-neutral-800 p-0.5">
-            {MODES.map(({ mode: m, label, Icon }) => (
-              <button
-                key={m}
-                role="radio"
-                aria-checked={mode === m}
-                aria-label={label}
-                title={m === "edit" && dirty && mode !== "edit" ? `${label} (unsaved changes)` : label}
-                className={`relative rounded px-2 py-1 ${
-                  mode === m ? "bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900" : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                }`}
-                onClick={() => onModeChange(m)}
-              >
-                <Icon />
-                {m === "edit" && dirty && mode !== "edit" && (
-                  <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-sky-500" />
-                )}
-              </button>
-            ))}
-          </div>
-        )}
+      <header className="flex h-10 shrink-0 items-center border-b border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950">
+        {tabBar}
+        <div className="flex shrink-0 items-center gap-2 px-3">
+          {doc && mode === "edit" && (
+            <button
+              disabled={!dirty}
+              title="Save (⌘S)"
+              className="shrink-0 whitespace-nowrap rounded border border-neutral-300 px-2 py-0.5 text-sm text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              onClick={props.onSave}
+            >
+              {dirty ? "Save" : "Saved"}
+            </button>
+          )}
+          {doc && mode !== "edit" && (
+            <button
+              disabled={!canAddFusen}
+              title={canAddFusen ? undefined : "Save or cancel the fusen you are writing first"}
+              className="shrink-0 whitespace-nowrap rounded border border-neutral-300 px-2 py-0.5 text-sm text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              onClick={onAddDocumentFusen}
+            >
+              Add fusen to document
+            </button>
+          )}
+          {doc && (
+            <div role="radiogroup" aria-label="View" className="flex rounded-md border border-neutral-200 dark:border-neutral-800 p-0.5">
+              {MODES.map(({ mode: m, label, Icon }) => (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={mode === m}
+                  aria-label={label}
+                  title={m === "edit" && dirty && mode !== "edit" ? `${label} (unsaved changes)` : label}
+                  className={`relative rounded px-2 py-1 ${
+                    mode === m ? "bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900" : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  }`}
+                  onClick={() => onModeChange(m)}
+                >
+                  <Icon />
+                  {m === "edit" && dirty && mode !== "edit" && (
+                    <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-sky-500" />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </header>
       <div className="relative min-h-0 flex-1">
         {!doc ? (
