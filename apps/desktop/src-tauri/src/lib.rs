@@ -19,6 +19,10 @@ const OPEN_TARGET: &str = "open-target";
 /// Sent to the focused window when Settings is chosen from the menu.
 const SHOW_SETTINGS: &str = "show-settings";
 
+/// Sent to the focused window by File > Save (⌘S) and File > Close Tab (⌘W).
+const SAVE: &str = "save";
+const CLOSE_TAB: &str = "close-tab";
+
 struct Watchers {
     /// One watcher per project root, shared by the windows showing it.
     projects: Mutex<HashMap<PathBuf, watcher::Watcher>>,
@@ -119,6 +123,11 @@ fn sync_watchers(app: &AppHandle) {
 
 fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let settings = MenuItemBuilder::with_id("settings", "Settings…").build(app)?;
+    // Not the predefined Quit item: it exits without asking the windows, so
+    // unsaved edits would be lost. Closing every window quits Fusen.
+    let quit = MenuItemBuilder::with_id("quit", "Quit Fusen")
+        .accelerator("CmdOrCtrl+Q")
+        .build(app)?;
     let app_menu = SubmenuBuilder::new(app, "Fusen")
         .about(Some(AboutMetadata::default()))
         .separator()
@@ -130,7 +139,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .hide_others()
         .show_all()
         .separator()
-        .quit()
+        .item(&quit)
         .build()?;
     let edit_menu = SubmenuBuilder::new(app, "Edit")
         .undo()
@@ -141,14 +150,30 @@ fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .paste()
         .select_all()
         .build()?;
+    let save = MenuItemBuilder::with_id(SAVE, "Save")
+        .accelerator("CmdOrCtrl+S")
+        .build(app)?;
+    let close_tab = MenuItemBuilder::with_id(CLOSE_TAB, "Close Tab")
+        .accelerator("CmdOrCtrl+W")
+        .build(app)?;
+    let file_menu = SubmenuBuilder::new(app, "File")
+        .item(&save)
+        .separator()
+        .item(&close_tab)
+        .build()?;
+    // Not the predefined Close Window item: it would take ⌘W, and closing
+    // through `close()` lets the window ask about unsaved changes first.
+    let close_window = MenuItemBuilder::with_id("close-window", "Close Window")
+        .accelerator("CmdOrCtrl+Shift+W")
+        .build(app)?;
     let window_menu = SubmenuBuilder::new(app, "Window")
         .minimize()
         .maximize()
         .separator()
-        .close_window()
+        .item(&close_window)
         .build()?;
     MenuBuilder::new(app)
-        .items(&[&app_menu, &edit_menu, &window_menu])
+        .items(&[&app_menu, &file_menu, &edit_menu, &window_menu])
         .build()
 }
 
@@ -183,13 +208,32 @@ pub fn run() {
             });
             app.set_menu(build_menu(handle)?)?;
             app.on_menu_event(|app, event| {
-                if event.id() == "settings" {
-                    let label = app
-                        .webview_windows()
-                        .into_iter()
-                        .find(|(_, w)| w.is_focused().unwrap_or(false))
-                        .map_or_else(|| MAIN_WINDOW.to_string(), |(label, _)| label);
-                    let _ = app.emit_to(label.as_str(), SHOW_SETTINGS, ());
+                let focused = app
+                    .webview_windows()
+                    .into_iter()
+                    .find(|(_, w)| w.is_focused().unwrap_or(false));
+                match event.id().as_ref() {
+                    "settings" => {
+                        let label =
+                            focused.map_or_else(|| MAIN_WINDOW.to_string(), |(label, _)| label);
+                        let _ = app.emit_to(label.as_str(), SHOW_SETTINGS, ());
+                    }
+                    id @ (SAVE | CLOSE_TAB) => {
+                        if let Some((label, _)) = focused {
+                            let _ = app.emit_to(label.as_str(), id, ());
+                        }
+                    }
+                    "quit" => {
+                        for window in app.webview_windows().values() {
+                            let _ = window.close();
+                        }
+                    }
+                    "close-window" => {
+                        if let Some((_, window)) = focused {
+                            let _ = window.close();
+                        }
+                    }
+                    _ => {}
                 }
             });
             let args: Vec<String> = std::env::args().collect();
@@ -205,6 +249,7 @@ pub fn run() {
             commands::get_session,
             commands::list_files,
             commands::read_document,
+            commands::write_document,
             commands::add_fusen,
             commands::edit_fusen,
             commands::delete_fusen,

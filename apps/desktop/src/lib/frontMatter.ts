@@ -1,6 +1,6 @@
-// Shows YAML front matter in the preview as a table, like GitHub: the keys
-// are the header row and the values the body row. Nested mappings and
-// sequences become nested tables. Cells keep their source positions, so
+// Shows YAML front matter in the preview as a two-column table: one row per
+// key, with the key in the first column and its value in the second. Nested
+// mappings and sequences become nested tables. Cells keep their source positions, so
 // fusen can be added to them.
 
 import type { Element, ElementContent } from "hast";
@@ -55,11 +55,12 @@ function el(tagName: string, children: ElementContent[]): Element {
   return { type: "element", tagName, properties: {}, children };
 }
 
-/** A mapping: one header row of keys and one row of values. */
+/** A mapping: one row per key, with the key in the first column and its value in the second. */
 function tableOf(map: YamlNode & { items: { key: unknown; value: unknown }[] }, toPoint: (o: number) => Point): Element {
-  const keys = map.items.map((item) => el("th", cell(item.key, toPoint)));
-  const values = map.items.map((item) => el("td", cell(item.value, toPoint)));
-  return el("table", [el("thead", [el("tr", keys)]), el("tbody", [el("tr", values)])]);
+  const rows = map.items.map((item) =>
+    el("tr", [el("th", cell(item.key, toPoint)), el("td", cell(item.value, toPoint))]),
+  );
+  return el("table", [el("tbody", rows)]);
 }
 
 /** A sequence: one row of values. */

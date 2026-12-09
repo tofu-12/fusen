@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { DocumentState } from "./bindings/DocumentState";
@@ -10,10 +11,22 @@ import DocumentView from "./components/DocumentView/DocumentView";
 import FileTree from "./components/FileTree/FileTree";
 import FusenPanel, { type Composer } from "./components/FusenPanel/FusenPanel";
 import SettingsView from "./components/Settings/SettingsView";
+import TabBar from "./components/TabBar/TabBar";
 import { CheckIcon, CopyIcon, GearIcon } from "./components/icons";
 import * as api from "./lib/commands";
 import { locate } from "./lib/fusen";
 import type { LinkTarget } from "./lib/links";
+import {
+  closeTab,
+  editFrom,
+  isDirty,
+  NO_TABS,
+  openTab,
+  updateTab,
+  type Tab,
+  type Tabs,
+  type ViewMode,
+} from "./lib/tabs";
 import { useApplyTheme } from "./lib/theme";
 
 const NO_KINDS: Settings["kinds"] = [];
@@ -21,7 +34,8 @@ const NO_KINDS: Settings["kinds"] = [];
 export default function MainWindow() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [files, setFiles] = useState<FileEntry[]>([]);
-  const [currentPath, setCurrentPath] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<Tabs>(NO_TABS);
+  const currentPath = tabs.active;
   const [doc, setDoc] = useState<DocumentState | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -36,8 +50,8 @@ export default function MainWindow() {
   const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
-  // What to do after the user agrees to discard unsaved settings.
-  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  // What to do after the user agrees to discard unsaved changes.
+  const [pendingLeave, setPendingLeave] = useState<{ message: string; then: () => void } | null>(null);
   // The result of the last Copy, shown on the button for a moment.
   const [copyResult, setCopyResult] = useState<"copied" | "empty" | null>(null);
 
@@ -45,6 +59,16 @@ export default function MainWindow() {
   currentPathRef.current = currentPath;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const saving = useRef(false);
+  // Only the latest read of the document is shown, so a slow read never
+  // replaces a newer one (such as the document returned by a save).
+  const docRequest = useRef(0);
+  const pendingLeaveRef = useRef(false);
+  const showSettingsRef = useRef(showSettings);
+  showSettingsRef.current = showSettings;
+  pendingLeaveRef.current = pendingLeave !== null;
 
   const report = useCallback((e: unknown) => setError(String(e)), []);
 
@@ -58,14 +82,15 @@ export default function MainWindow() {
         setDoc(null);
         return;
       }
+      const request = ++docRequest.current;
       api
         .readDocument(path)
         .then((d) => {
-          if (currentPathRef.current === path) setDoc(d);
+          if (currentPathRef.current === path && docRequest.current === request) setDoc(d);
         })
         .catch((e) => {
           // The document may have been deleted.
-          if (currentPathRef.current === path) setDoc(null);
+          if (currentPathRef.current === path && docRequest.current === request) setDoc(null);
           report(e);
         });
     },
@@ -83,10 +108,18 @@ export default function MainWindow() {
       if (!info) return;
       setSidebarOpen(!info.singleFile);
       loadFiles();
-      if (info.document) {
-        setCurrentPath(info.document);
-      } else if (previous?.root !== info.root) {
-        setCurrentPath(null);
+      const open = (t: Tabs) => (info.document ? openTab(t, info.document, true) : t);
+      if (previous && previous.root !== info.root) {
+        // Another project in this window: its tabs replace the old ones. The
+        // window already works on the new project, so unsaved changes to the
+        // old one cannot be saved any more.
+        const lost = tabsRef.current.tabs.filter(isDirty).map((t) => t.path);
+        if (lost.length > 0) {
+          setError(`Unsaved changes in ${previous.root} were discarded: ${lost.join(", ")}`);
+        }
+        setTabs(open(NO_TABS));
+      } else {
+        setTabs(open);
       }
     },
     [loadFiles],
@@ -122,6 +155,105 @@ export default function MainWindow() {
   const kinds = settings?.kinds ?? NO_KINDS;
   const located = useMemo(() => (doc ? locate(doc.content, doc.hash, doc.fusen) : []), [doc]);
 
+  const activeTab = tabs.tabs.find((t) => t.path === currentPath) ?? null;
+  const mode: ViewMode = activeTab?.mode ?? "preview";
+  const dirty = activeTab ? isDirty(activeTab) : false;
+
+  const changeTab = useCallback(
+    (path: string, f: (tab: Tab) => Tab) => setTabs((t) => updateTab(t, path, f)),
+    [],
+  );
+
+  // Starts the edit when edit mode is chosen, and follows changes to the file
+  // made outside Fusen: without unsaved changes the editor shows the new
+  // file; with them, the user chooses (see DocumentView).
+  useEffect(() => {
+    if (!doc || doc.path !== currentPath || mode !== "edit") return;
+    changeTab(doc.path, (tab) => {
+      const edit = tab.edit;
+      if (!edit) return { ...tab, edit: editFrom(doc) };
+      // The file changed back to what the edit started from.
+      if (doc.hash === edit.baseHash) return edit.conflict ? { ...tab, edit: { ...edit, conflict: null } } : tab;
+      if (doc.hash === edit.conflict?.hash) return tab;
+      if (!isDirty(tab)) return { ...tab, edit: editFrom(doc, edit) };
+      return { ...tab, edit: { ...edit, conflict: doc } };
+    });
+  }, [doc, currentPath, mode, changeTab]);
+
+  const save = useCallback(() => {
+    const tab = tabsRef.current.tabs.find((t) => t.path === tabsRef.current.active);
+    if (!tab?.edit || !isDirty(tab) || saving.current) return;
+    if (tab.mode !== "edit") {
+      // Save from the edit view, where a change outside Fusen is shown.
+      changeTab(tab.path, (t) => ({ ...t, mode: "edit" }));
+      return;
+    }
+    const { path } = tab;
+    const { baseHash, text } = tab.edit;
+    saving.current = true;
+    api
+      .writeDocument(path, baseHash, text)
+      .then((d) => {
+        // Text typed while saving stays unsaved.
+        changeTab(path, (t) =>
+          t.edit ? { ...t, edit: { ...t.edit, baseHash: d.hash, baseContent: d.content, conflict: null } } : t,
+        );
+        if (currentPathRef.current === path) {
+          // Reads started before the save are older than this document.
+          docRequest.current++;
+          setDoc(d);
+        }
+        loadFiles();
+      })
+      .catch(report)
+      .finally(() => {
+        saving.current = false;
+      });
+  }, [changeTab, loadFiles, report]);
+
+  /** Closes a tab, asking first if it has unsaved changes. */
+  const requestCloseTab = useCallback((path: string) => {
+    const tab = tabsRef.current.tabs.find((t) => t.path === path);
+    const close = () => setTabs((t) => closeTab(t, path));
+    if (tab && isDirty(tab)) {
+      setPendingLeave({ message: `Your changes to ${path} have not been saved.`, then: close });
+    } else {
+      close();
+    }
+  }, []);
+
+  // ⌘W and ⌘S come from the menu (see src-tauri/src/lib.rs). Closing the
+  // window with unsaved changes asks first.
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    const win = getCurrentWindow();
+    const unlisten = [
+      api.onCloseTab(() => {
+        // The settings cover the document; ⌘W does not close a tab behind them.
+        if (showSettingsRef.current || pendingLeaveRef.current) return;
+        const { active } = tabsRef.current;
+        if (active) requestCloseTab(active);
+        else win.close();
+      }),
+      api.onSave(() => {
+        if (!showSettingsRef.current && !pendingLeaveRef.current) save();
+      }),
+      win.onCloseRequested((event) => {
+        if (!tabsRef.current.tabs.some(isDirty)) return;
+        event.preventDefault();
+        // Keep the question already asked, rather than replacing it.
+        if (pendingLeaveRef.current) return;
+        setPendingLeave({
+          message: "Your changes to the documents have not been saved.",
+          then: () => win.destroy(),
+        });
+      }),
+    ];
+    return () => {
+      unlisten.forEach((p) => p.then((f) => f()));
+    };
+  }, [requestCloseTab, save]);
+
   const selectFusen = useCallback((id: string | null, scroll: boolean) => {
     setSelectedId(id);
     if (id && scroll) setScrollRequest({ id, nonce: Date.now() });
@@ -130,9 +262,10 @@ export default function MainWindow() {
   const startFusen = useCallback(
     (kind: string, anchor: NewAnchor | null) => {
       if (!doc) return;
+      changeTab(doc.path, (t) => ({ ...t, preview: false }));
       setComposer({ kind, anchor, docHash: doc.hash });
     },
-    [doc],
+    [doc, changeTab],
   );
 
   // A fusen deleted elsewhere (for example with git) cannot stay in edit mode.
@@ -160,7 +293,7 @@ export default function MainWindow() {
       .resolveDocument(target.path)
       .then((path) => {
         setAnchorRequest(target.id ? { path, id: target.id, nonce: Date.now() } : null);
-        setCurrentPath(path);
+        setTabs((t) => openTab(t, path, false));
       })
       .catch((e) => report(`Cannot open the link: ${e}`));
   };
@@ -180,7 +313,13 @@ export default function MainWindow() {
   /** Leaves the settings, asking first if there are unsaved changes. */
   const leaveSettings = (then: () => void) => {
     if (showSettings && settingsDirty) {
-      setPendingLeave(() => then);
+      setPendingLeave({
+        message: "Your changes to the settings have not been saved.",
+        then: () => {
+          setSettingsDirty(false);
+          then();
+        },
+      });
     } else {
       then();
     }
@@ -188,10 +327,10 @@ export default function MainWindow() {
 
   const closeSettings = () => leaveSettings(() => setShowSettings(false));
 
-  const openFile = (path: string) =>
+  const openFile = (path: string, pin: boolean) =>
     leaveSettings(() => {
       setShowSettings(false);
-      setCurrentPath(path);
+      setTabs((t) => openTab(t, path, pin));
     });
 
   const settingsView = settings && (
@@ -216,12 +355,11 @@ export default function MainWindow() {
   const discardDialog = pendingLeave && (
     <ConfirmDialog
       title="Discard unsaved changes?"
-      message="Your changes to the settings have not been saved."
+      message={pendingLeave.message}
       confirmLabel="Discard"
       onConfirm={() => {
-        pendingLeave();
+        pendingLeave.then();
         setPendingLeave(null);
-        setSettingsDirty(false);
       }}
       onCancel={() => setPendingLeave(null)}
     />
@@ -257,7 +395,12 @@ export default function MainWindow() {
         {sidebarOpen && (
           <aside className="flex w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950">
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <FileTree files={files} current={currentPath} onOpen={openFile} />
+              <FileTree
+                files={files}
+                current={currentPath}
+                onOpen={(path) => openFile(path, false)}
+                onPin={(path) => openFile(path, true)}
+              />
             </div>
             <div className="border-t border-neutral-200 p-2 dark:border-neutral-800">
               <button
@@ -289,21 +432,57 @@ export default function MainWindow() {
           {showSettings && settingsView ? (
             settingsView
           ) : (
-            <DocumentView
-              doc={doc}
-              kinds={kinds}
-              located={located}
-              selectedId={selectedId}
-              scrollRequest={scrollRequest}
-              sidebarOpen={sidebarOpen}
-              onToggleSidebar={() => setSidebarOpen((o) => !o)}
-              onSelectFusen={(id) => selectFusen(id, false)}
-              canAddFusen={!busy}
-              onAddFusen={startFusen}
-              onAddDocumentFusen={() => startFusen(kinds[0]?.id ?? "comment", null)}
-              anchorRequest={anchorRequest && anchorRequest.path === doc?.path ? anchorRequest : null}
-              onFollowLink={followLink}
-            />
+            <>
+              <TabBar
+                tabs={tabs.tabs}
+                active={currentPath}
+                onActivate={(path) => setTabs((t) => ({ ...t, active: path }))}
+                onPin={(path) => changeTab(path, (t) => ({ ...t, preview: false }))}
+                onClose={requestCloseTab}
+              />
+              <div className="min-h-0 flex-1">
+                <DocumentView
+                  doc={doc}
+                  kinds={kinds}
+                  located={located}
+                  selectedId={selectedId}
+                  scrollRequest={scrollRequest}
+                  sidebarOpen={sidebarOpen}
+                  onToggleSidebar={() => setSidebarOpen((o) => !o)}
+                  onSelectFusen={(id) => selectFusen(id, false)}
+                  canAddFusen={!busy && mode !== "edit"}
+                  onAddFusen={startFusen}
+                  onAddDocumentFusen={() => startFusen(kinds[0]?.id ?? "comment", null)}
+                  anchorRequest={anchorRequest && anchorRequest.path === doc?.path ? anchorRequest : null}
+                  onFollowLink={followLink}
+                  mode={mode}
+                  onModeChange={(m) => {
+                    if (!currentPath) return;
+                    // Editing keeps the tab, like a change in Zed.
+                    changeTab(currentPath, (t) => ({ ...t, mode: m, preview: m === "edit" ? false : t.preview }));
+                  }}
+                  edit={activeTab?.edit ?? null}
+                  dirty={dirty}
+                  onEditChange={(text) => {
+                    if (currentPath) changeTab(currentPath, (t) => (t.edit ? { ...t, edit: { ...t.edit, text } } : t));
+                  }}
+                  onSave={save}
+                  onReloadConflict={() => {
+                    if (currentPath)
+                      changeTab(currentPath, (t) => (t.edit?.conflict ? { ...t, edit: editFrom(t.edit.conflict, t.edit) } : t));
+                  }}
+                  onKeepConflict={() => {
+                    if (currentPath)
+                      changeTab(currentPath, (t) => {
+                        const c = t.edit?.conflict;
+                        return t.edit && c
+                          ? { ...t, edit: { ...t.edit, baseHash: c.hash, baseContent: c.content, conflict: null } }
+                          : t;
+                      });
+                  }}
+                />
+              </div>
+            </>
           )}
         </main>
         {doc && !showSettings && (

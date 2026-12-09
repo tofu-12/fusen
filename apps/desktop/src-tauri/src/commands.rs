@@ -91,6 +91,20 @@ pub fn read_document(
     })
 }
 
+/// Saves an edited document. Refused if the file changed since `doc_hash`.
+#[tauri::command]
+pub fn write_document(
+    state: State<AppState>,
+    webview: Webview,
+    path: String,
+    doc_hash: String,
+    content: String,
+) -> Result<DocumentState> {
+    with_project(&state, &webview, |project, _| {
+        ops::write_document(project, &doc(project, &path)?, &doc_hash, &content)
+    })
+}
+
 #[tauri::command]
 pub fn add_fusen(
     state: State<AppState>,

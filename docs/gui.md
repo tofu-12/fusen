@@ -4,6 +4,8 @@
 
 - [1. File list](#1-file-list)
 - [2. Document](#2-document)
+  - [2.1 Tabs](#21-tabs)
+  - [2.2 Editing](#22-editing)
 - [3. Fusen](#3-fusen)
   - [3.1 Adding a fusen](#31-adding-a-fusen)
   - [3.2 Fusen list](#32-fusen-list)
@@ -17,7 +19,7 @@
 
 ## 1. File list
 
-The left side of the window shows a tree of the Markdown files (`.md`, in any case) in the project and the directories that contain them. Click a file to open it.
+The left side of the window shows a tree of the Markdown files (`.md`, in any case) in the project and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)).
 
 A button shows or hides the file list. The Copy prompt button at the bottom of the file list copies the prompt for the open fusen in the listed files to the clipboard, like `fusen prompt --copy` (see the [command reference](cli.md#25-fusen-prompt-path)). The Settings button below it opens the settings (see [4](#4-settings)). The version of Fusen is shown below it.
 
@@ -33,17 +35,18 @@ A button shows or hides the file list. The Copy prompt button at the bottom of t
 
 ## 2. Document
 
-The center of the window shows the selected file. Fusen displays documents; it never edits them.
+The center of the window shows the selected file. Its tab is above it (see [2.1](#21-tabs)).
 
-A button switches between two views.
+Three icon buttons at the top right switch between the views: a page for Preview, `<>` for Source, and a pen for Edit.
 
 | View | Description |
 |---|---|
-| Preview | Renders GitHub Flavored Markdown (tables, task lists, code blocks, and so on). Mermaid code blocks are rendered as diagrams. Math is rendered with KaTeX, written as on GitHub: `$...$` or $`...`$ inline, and `$$...$$` or a `math` code block for a block. YAML front matter (between `---` lines at the top of the file) is shown as a table, as on GitHub. Images in the project are shown too. |
+| Preview | Renders GitHub Flavored Markdown (tables, task lists, code blocks, and so on). Mermaid code blocks are rendered as diagrams. Math is rendered with KaTeX, written as on GitHub: `$...$` or $`...`$ inline, and `$$...$$` or a `math` code block for a block. YAML front matter (between `---` lines at the top of the file) is shown as a two-column table: the key in the first column and its value in the second. Nested mappings and lists become nested tables. Images in the project are shown too. |
 | Source | Shows the Markdown source as is, with line numbers. |
+| Edit | Edits the Markdown source (see [2.2](#22-editing)). |
 
 - Ranges with a fusen are highlighted in the color of the fusen's kind (see [4](#4-settings)), like a sticky note on the page, and a fusen marker is shown beside the line. Colors are shown at 75% transparency. Click a highlight or marker to select its fusen. The selected fusen is highlighted in a darker color.
-- Fusen can be added in either view. A selection that includes part of a formula covers the whole formula, and the fusen quotes its TeX source. For parts that cannot be selected in the preview, such as Mermaid diagrams, switch to the source view.
+- Fusen can be added in the preview and source views. A selection that includes part of a formula covers the whole formula, and the fusen quotes its TeX source. For parts that cannot be selected in the preview, such as Mermaid diagrams, switch to the source view.
 - When the file changes outside Fusen, the view updates automatically.
 - If no file is selected, the center of the window says "Select a file to open it."
 
@@ -56,6 +59,29 @@ Clicking a link in the preview does the following, depending on the target.
 | A URL | `https://example.com` | Opens the URL in the default browser. |
 
 Headings get anchors by the same rules as on GitHub, so links that work on GitHub work in Fusen too. Relative paths are resolved from the directory of the current document, and paths starting with `/` from the project root. Image paths are resolved the same way; images outside the project are not shown, and images that change are reloaded. If the target file does not exist, is outside the project, or is not a Markdown file, an error is shown at the bottom of the window.
+
+### 2.1 Tabs
+
+Each open document has a tab above the document, as in Zed.
+
+- A single click in the file list opens the file in a **preview tab**, shown in italics. The next file opened with a single click replaces it, so browsing does not pile up tabs.
+- A preview tab stays, and its name is no longer in italics, when you double-click the tab or the file, switch to the edit view, or start a fusen on the document.
+- A file that is already open switches to its tab. A new tab is placed to the right of the current tab.
+- Links in the preview open the file in the preview tab. `fusen <path>` opens the file in a tab that stays.
+- Click × on a tab, middle-click the tab, or press ⌘W (File > Close Tab) to close it. Pressing ⌘W when no tab is open closes the window. To close the window with its tabs, use ⇧⌘W (Window > Close Window).
+- Each tab keeps its own view and its unsaved changes. When two tabs have files with the same name, the folder is shown after the name.
+- Tabs are not restored when the window is opened again.
+
+### 2.2 Editing
+
+The edit view edits the Markdown source, with line numbers, syntax highlighting, and undo (⌘Z).
+
+- Save with ⌘S (File > Save) or the Save button. Changes are not saved automatically. A tab with unsaved changes shows a dot instead of ×, and the pen button shows a dot in the other views.
+- The preview and source views show the file as saved, not the unsaved changes.
+- Fusen cannot be added in the edit view, since the positions of the text change as you type. Saving a change makes every `open` fusen on the document `outdated`, as any other change to the file does (see [3.6](#36-outdated-fusen)).
+- When the file changes outside Fusen (for example, an AI agent edits it) and there are no unsaved changes, the editor shows the new content. If there are unsaved changes, a bar asks whether to **Discard mine and reload** or **Keep mine**. Saving is refused until you choose, so the other change is not overwritten without you knowing.
+- Closing a tab or a window, or quitting Fusen (⌘Q), with unsaved changes asks for confirmation first.
+- Line endings (LF or CRLF) and the file's permissions are kept. Files that are not UTF-8 cannot be saved.
 
 ## 3. Fusen
 
@@ -156,20 +182,20 @@ Settings are saved to the settings file (`~/.config/fusen/settings.json` by defa
 
 ## 5. Saving
 
-Adding and changing fusen and replies is saved automatically. There is no save button.
+Adding and changing fusen and replies is saved automatically. Only edits to the document itself are saved with ⌘S (see [2.2](#22-editing)).
 
 - Fusen are saved in `.fusen/` at the project root (see [Fusen Review Format v1](fusen-format/v1.md#11-location-and-naming)).
 - `.fusen/` is created when the first fusen is added.
 - When all fusen on a document are deleted, its fusen file is deleted too.
-- Markdown files are never modified.
+- Markdown files are modified only when you save them in the edit view.
 - When a fusen file changes outside the window (by `fusen add`, `fusen close`, `fusen reply`, git, and so on), the view updates automatically.
 
 ## 6. Window
 
 `fusen <path>` opens the path in the main window. `fusen <path> --window <name>` opens it in a window named `<name>` instead, so you can keep several windows open side by side (see [`fusen <path>`](cli.md#21-fusen-path)).
 
-- Running `fusen <path>` while its window is open shows the path in that window instead of opening a new one.
-- Running `fusen <path>` from a different project root switches that window to the project. Other windows are not affected.
+- Running `fusen <path>` while its window is open shows the path in that window instead of opening a new one. A file opens in a tab that stays (see [2.1](#21-tabs)).
+- Running `fusen <path>` from a different project root switches that window to the project and closes its tabs. Unsaved changes in them are discarded, and the files are listed at the bottom of the window. Other windows are not affected.
 - Each window works on its own project and updates when the files in it change.
 - Closing the main window leaves the other windows open. The next `fusen <path>` opens a new main window. Closing the last window quits Fusen.
 - Settings are shared by all windows. Choosing Settings from the menu opens them in the focused window.

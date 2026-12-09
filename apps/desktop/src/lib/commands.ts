@@ -30,6 +30,10 @@ export const openExternal = (url: string) =>
 export const readDocument = (path: string) =>
   invoke<DocumentState>("read_document", { path });
 
+/** Saves an edited document. Rejected if the file changed since `docHash`. */
+export const writeDocument = (path: string, docHash: string, content: string) =>
+  invoke<DocumentState>("write_document", { path, docHash, content });
+
 export const addFusen = (args: {
   path: string;
   docHash: string;
@@ -78,6 +82,14 @@ export const onDocumentChanged = (f: (path: string) => void): Promise<UnlistenFn
 
 export const onShowSettings = (f: () => void): Promise<UnlistenFn> =>
   listenHere("show-settings", () => f());
+
+/** ⌘W from the menu. */
+export const onCloseTab = (f: () => void): Promise<UnlistenFn> =>
+  listenHere("close-tab", () => f());
+
+/** ⌘S from the menu. */
+export const onSave = (f: () => void): Promise<UnlistenFn> =>
+  listenHere("save", () => f());
 
 export const onImagesChanged = (f: () => void): Promise<UnlistenFn> =>
   listenHere("images-changed", () => f());

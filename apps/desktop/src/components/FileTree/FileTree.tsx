@@ -26,10 +26,13 @@ function buildTree(files: FileEntry[]): Dir {
 type Props = {
   files: FileEntry[];
   current: string | null;
+  /** A single click: opens a preview tab. */
   onOpen: (path: string) => void;
+  /** A double click: keeps the tab. */
+  onPin: (path: string) => void;
 };
 
-export default function FileTree({ files, current, onOpen }: Props) {
+export default function FileTree({ files, current, onOpen, onPin }: Props) {
   const tree = useMemo(() => buildTree(files), [files]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
@@ -71,6 +74,7 @@ export default function FileTree({ files, current, onOpen }: Props) {
           }`}
           style={{ paddingLeft: 8 + depth * 12 + 16 }}
           onClick={() => onOpen(f.path)}
+          onDoubleClick={() => onPin(f.path)}
         >
           <span className="flex-1 truncate">{f.path.split("/").pop()}</span>
           {f.openCount > 0 && (

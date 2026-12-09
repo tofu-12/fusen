@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 
 import type { DocumentState } from "../../bindings/DocumentState";
 import type { Kind } from "../../bindings/Kind";
@@ -6,8 +6,17 @@ import type { NewAnchor } from "../../bindings/NewAnchor";
 import type { Located } from "../../lib/fusen";
 import type { LinkTarget } from "../../lib/links";
 import { kindOf, tint } from "../../lib/kinds";
+import type { EditState, ViewMode } from "../../lib/tabs";
+import { CodeIcon, DocumentIcon, PenIcon } from "../icons";
+import EditView from "./EditView";
 import Preview from "./Preview";
 import SourceView from "./SourceView";
+
+const MODES: { mode: ViewMode; label: string; Icon: () => JSX.Element }[] = [
+  { mode: "preview", label: "Preview", Icon: DocumentIcon },
+  { mode: "source", label: "Source", Icon: CodeIcon },
+  { mode: "edit", label: "Edit", Icon: PenIcon },
+];
 
 /** A selection that can become a fusen, and where to show the kind buttons. */
 export type PendingSelection = { anchor: NewAnchor; x: number; y: number };
@@ -34,6 +43,17 @@ type Props = Omit<ViewProps, "doc" | "onSelection"> & {
   /** Starts a fusen on the whole document. */
   onAddDocumentFusen: () => void;
   onAddFusen: (kind: string, anchor: NewAnchor) => void;
+  mode: ViewMode;
+  onModeChange: (mode: ViewMode) => void;
+  /** The edit of the document, once edit mode has started. */
+  edit: EditState | null;
+  dirty: boolean;
+  onEditChange: (text: string) => void;
+  onSave: () => void;
+  /** Replaces the unsaved changes with the file changed outside Fusen. */
+  onReloadConflict: () => void;
+  /** Keeps the unsaved changes, to save them over the file changed outside Fusen. */
+  onKeepConflict: () => void;
 };
 
 /** CSS for the highlights of each kind (see the CSS Custom Highlight API). */
@@ -60,8 +80,11 @@ export default function DocumentView(props: Props) {
     canAddFusen,
     onAddFusen,
     onAddDocumentFusen,
+    mode,
+    onModeChange,
+    edit,
+    dirty,
   } = props;
-  const [mode, setMode] = useState<"preview" | "source">("preview");
   const [pending, setPending] = useState<PendingSelection | null>(null);
 
   useEffect(() => setPending(null), [doc?.path, mode]);
@@ -87,7 +110,17 @@ export default function DocumentView(props: Props) {
         <span className="flex-1 truncate text-sm font-medium text-neutral-700 dark:text-neutral-300">
           {doc?.path ?? ""}
         </span>
-        {doc && (
+        {doc && mode === "edit" && (
+          <button
+            disabled={!dirty}
+            title="Save (⌘S)"
+            className="shrink-0 whitespace-nowrap rounded border border-neutral-300 px-2 py-0.5 text-sm text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            onClick={props.onSave}
+          >
+            {dirty ? "Save" : "Saved"}
+          </button>
+        )}
+        {doc && mode !== "edit" && (
           <button
             disabled={!canAddFusen}
             title={canAddFusen ? undefined : "Save or cancel the fusen you are writing first"}
@@ -98,16 +131,23 @@ export default function DocumentView(props: Props) {
           </button>
         )}
         {doc && (
-          <div className="flex rounded-md border border-neutral-200 dark:border-neutral-800 p-0.5 text-sm">
-            {(["preview", "source"] as const).map((m) => (
+          <div role="radiogroup" aria-label="View" className="flex rounded-md border border-neutral-200 dark:border-neutral-800 p-0.5">
+            {MODES.map(({ mode: m, label, Icon }) => (
               <button
                 key={m}
-                className={`rounded px-2.5 py-0.5 ${
+                role="radio"
+                aria-checked={mode === m}
+                aria-label={label}
+                title={m === "edit" && dirty && mode !== "edit" ? `${label} (unsaved changes)` : label}
+                className={`relative rounded px-2 py-1 ${
                   mode === m ? "bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900" : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 }`}
-                onClick={() => setMode(m)}
+                onClick={() => onModeChange(m)}
               >
-                {m === "preview" ? "Preview" : "Source"}
+                <Icon />
+                {m === "edit" && dirty && mode !== "edit" && (
+                  <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-sky-500" />
+                )}
               </button>
             ))}
           </div>
@@ -118,13 +158,38 @@ export default function DocumentView(props: Props) {
           <div className="flex h-full items-center justify-center text-sm text-neutral-500 dark:text-neutral-400">
             Select a file to open it.
           </div>
+        ) : mode === "edit" ? (
+          edit && (
+            <div className="flex h-full flex-col">
+              {edit.conflict && (
+                <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  <span className="flex-1">This file was changed outside Fusen while you were editing it.</span>
+                  <button className="rounded px-2 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900" onClick={props.onReloadConflict}>
+                    Discard mine and reload
+                  </button>
+                  <button className="rounded px-2 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900" onClick={props.onKeepConflict}>
+                    Keep mine
+                  </button>
+                </div>
+              )}
+              <div className="min-h-0 flex-1">
+                <EditView
+                  key={doc.path}
+                  text={edit.text}
+                  revision={edit.revision}
+                  onChange={props.onEditChange}
+                  onSave={props.onSave}
+                />
+              </div>
+            </div>
+          )
         ) : mode === "preview" ? (
           <Preview {...props} doc={doc} onSelection={setPending} />
         ) : (
           <SourceView {...props} doc={doc} onSelection={setPending} />
         )}
       </div>
-      {pending && canAddFusen && (
+      {pending && canAddFusen && mode !== "edit" && (
         <div
           className="fixed z-20 flex gap-1 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-1 shadow-lg"
           style={{ left: pending.x, top: pending.y + 6 }}

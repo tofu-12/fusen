@@ -69,7 +69,8 @@ fusen/
 │       │   ├── components/
 │       │   │   ├── ConfirmDialog.tsx  # Confirmation dialog
 │       │   │   ├── FileTree/        # File list
-│       │   │   ├── DocumentView/    # Preview and source views
+│       │   │   ├── DocumentView/    # Preview, source, and edit views
+│       │   │   ├── TabBar/          # Tabs of the open documents
 │       │   │   ├── FusenPanel/      # Fusen list and replies
 │       │   │   └── Settings/        # Settings
 │       │   ├── lib/
@@ -78,6 +79,7 @@ fusen/
 │       │   │   ├── fusen.ts         # Sorting fusen and locating them in the document
 │       │   │   ├── kinds.ts         # Kind colors and palette
 │       │   │   ├── links.ts         # Targets of links and images in the preview
+│       │   │   ├── tabs.ts          # Opening and closing tabs, unsaved edits
 │       │   │   ├── markdown.ts      # remark and rehype plugins for the preview
 │       │   │   ├── sourceMap.ts     # Maps selections to source line numbers
 │       │   │   └── theme.ts         # Light and dark appearance
@@ -152,6 +154,7 @@ fusen/
 | Mermaid diagrams | `mermaid` |
 | Math | `remark-math` + `rehype-katex`, with the GitHub syntax |
 | Source view | CodeMirror 6 (read-only) |
+| Edit view | CodeMirror 6, with `@codemirror/commands` for undo and key bindings |
 
 ### 3.4 Development tools
 
