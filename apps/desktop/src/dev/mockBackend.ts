@@ -23,7 +23,17 @@ TBD
 
 const HASH = "1db15a510bae93d7861227fa25fabddf3a40692c";
 
-const readme = `# Sample
+const readme = `---
+title: Sample
+authors:
+  - alice
+  - bob
+review:
+  status: draft
+  due: 2026-12-20
+---
+
+# Sample
 
 Some \`inline code\` and a [link](https://example.com).
 
@@ -164,6 +174,15 @@ export function installMockBackend() {
         return args.path;
       case "read_document":
         return structuredClone(doc());
+      case "write_document": {
+        if (args.docHash !== doc().hash) throw `${args.path} was changed by someone else since it was opened`;
+        const d = doc();
+        d.content = args.content as string;
+        d.hash = `mock-${++counter}`;
+        for (const f of d.fusen) if (f.state === "open") f.state = "outdated";
+        console.log("[mock] write_document", args.path);
+        return structuredClone(d);
+      }
       case "add_fusen": {
         const f = fusen({
           id: newId(),

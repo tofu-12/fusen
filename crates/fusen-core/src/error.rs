@@ -52,6 +52,10 @@ pub enum Error {
     EmptyQuote,
     #[error("quote not found in lines {lines} of {file}")]
     QuoteNotFound { lines: String, file: String },
+    #[error("{0} was changed by someone else since it was opened")]
+    DocumentChanged(String),
+    #[error("not a UTF-8 file: {0}")]
+    NotUtf8(String),
     #[error("invalid fusen file: {path}: {message}")]
     InvalidFusenFile { path: PathBuf, message: String },
     #[error("invalid settings file: {path}: {message}")]

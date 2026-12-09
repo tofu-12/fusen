@@ -1,6 +1,7 @@
 //! Operations on the fusen of one document, shared by the CLI and the app.
 
 use std::fs;
+use std::io::Write;
 
 use chrono::{Local, SecondsFormat};
 use serde::{Deserialize, Serialize};
@@ -76,6 +77,39 @@ pub fn read_document(project: &Project, doc: &str) -> Result<DocumentState> {
         hash,
         fusen,
     })
+}
+
+/// Replaces the content of a document, and returns the document as written.
+///
+/// `expected_hash` is the hash of the content the edit started from. If the
+/// file has changed since then, nothing is written and
+/// [`Error::DocumentChanged`] is returned, so that changes made by someone
+/// else (such as an AI agent) are not overwritten; only a change in the
+/// moment between this check and the write can be missed. The file is written
+/// atomically and keeps its permissions.
+pub fn write_document(
+    project: &Project,
+    doc: &str,
+    expected_hash: &str,
+    content: &str,
+) -> Result<DocumentState> {
+    let path = project.doc_path(doc);
+    let current = fs::read(&path).map_err(Error::io(&path))?;
+    if std::str::from_utf8(&current).is_err() {
+        return Err(Error::NotUtf8(doc.to_string()));
+    }
+    if doc_hash(&current) != expected_hash {
+        return Err(Error::DocumentChanged(doc.to_string()));
+    }
+    let permissions = fs::metadata(&path).map_err(Error::io(&path))?.permissions();
+    let dir = path.parent().expect("document path has a parent");
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(Error::io(dir))?;
+    tmp.write_all(content.as_bytes())
+        .map_err(Error::io(tmp.path()))?;
+    tmp.as_file().sync_all().map_err(Error::io(tmp.path()))?;
+    fs::set_permissions(tmp.path(), permissions).map_err(Error::io(tmp.path()))?;
+    tmp.persist(&path).map_err(|e| Error::io(&path)(e.error))?;
+    read_document(project, doc)
 }
 
 /// The number of `open` and `outdated` fusen on a document.
@@ -313,5 +347,64 @@ fn not_found(id: &str, doc: &str) -> Error {
     Error::NoFusenWithId {
         id: id.to_string(),
         file: doc.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project_with(content: &str) -> (tempfile::TempDir, Project) {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("doc.md"), content).unwrap();
+        let project = Project::new(dir.path()).unwrap();
+        (dir, project)
+    }
+
+    #[test]
+    fn write_document_replaces_the_content() {
+        let (_dir, project) = project_with("# Old\r\n");
+        let before = read_document(&project, "doc.md").unwrap();
+        let after = write_document(&project, "doc.md", &before.hash, "# New\r\n").unwrap();
+        assert_eq!(after.content, "# New\r\n");
+        assert_eq!(fs::read(project.doc_path("doc.md")).unwrap(), b"# New\r\n");
+        assert_ne!(after.hash, before.hash);
+    }
+
+    #[test]
+    fn write_document_refuses_a_changed_document() {
+        let (_dir, project) = project_with("# Old\n");
+        let before = read_document(&project, "doc.md").unwrap();
+        fs::write(project.doc_path("doc.md"), "# Changed by an agent\n").unwrap();
+        let err = write_document(&project, "doc.md", &before.hash, "# Mine\n").unwrap_err();
+        assert!(matches!(err, Error::DocumentChanged(_)));
+        assert_eq!(
+            fs::read_to_string(project.doc_path("doc.md")).unwrap(),
+            "# Changed by an agent\n"
+        );
+    }
+
+    #[test]
+    fn write_document_refuses_a_file_that_is_not_utf8() {
+        let (_dir, project) = project_with("");
+        fs::write(project.doc_path("doc.md"), b"\xff\xfe").unwrap();
+        let hash = doc_hash(b"\xff\xfe");
+        let err = write_document(&project, "doc.md", &hash, "text").unwrap_err();
+        assert!(matches!(err, Error::NotUtf8(_)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_document_keeps_the_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, project) = project_with("a\n");
+        let path = project.doc_path("doc.md");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        let before = read_document(&project, "doc.md").unwrap();
+        write_document(&project, "doc.md", &before.hash, "b\n").unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o644
+        );
     }
 }

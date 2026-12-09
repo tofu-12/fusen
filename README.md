@@ -77,12 +77,14 @@ fusen add docs/spec.md "Mention that PKCE is required." --lines 5
 ## Features
 
 - Rendered Markdown view with GitHub Flavored Markdown (tables, task lists, code blocks, math)
+- Tabs for the open documents, with preview tabs like Zed
+- Edit the Markdown source in the window, and save with ⌘S
 - Fusen on any text selection, or on a whole document
 - Fusen kinds (`comment`, `question`, `suggestion`, or your own) with descriptions that tell the AI how to handle them
 - Open, outdated, and closed states: see which fusen were added before the document last changed
 - File list of every Markdown file in the project, with open fusen counts (respects `.gitignore`)
 - Prompt output for AI agents, filtered by status and freshness, to stdout or the clipboard
-- Your Markdown files are never modified — fusen are stored separately in `.fusen/`
+- Fusen are stored separately in `.fusen/`: your Markdown files change only when you edit and save them yourself
 
 ## How it works with AI agents
 
