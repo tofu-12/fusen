@@ -2,7 +2,7 @@
 
 > Named after 付箋 (*fusen*), the Japanese word for the sticky notes you stick on pages while reading. Your AI wrote the docs. Now stick your notes on them.
 
-Local Markdown review tool for AI-assisted writing. Read your docs as rendered documents, stick fusen on any passage, and let AI agents act on your feedback.
+Local Markdown and AsciiDoc review tool for AI-assisted writing. Read your docs as rendered documents, stick fusen on any passage, and let AI agents act on your feedback.
 
 ![Fusen UI with fusen](docs/images/fusen_ui.png)
 
@@ -53,7 +53,7 @@ cd your-project
 fusen .
 ```
 
-A native macOS window opens with the Markdown files in your project. Select any text to stick a fusen on it, or stick one on the whole document.
+A native macOS window opens with the Markdown and AsciiDoc files in your project. Select any text to stick a fusen on it, or stick one on the whole document.
 
 When you are done, turn your fusen into a prompt for your AI agent:
 
@@ -77,14 +77,15 @@ fusen add docs/spec.md "Mention that PKCE is required." --lines 5
 ## Features
 
 - Rendered Markdown view with GitHub Flavored Markdown (tables, task lists, code blocks, math)
+- Rendered AsciiDoc view (math, Mermaid diagrams, header attributes as a table), with `include::` files read from the project and fusen on included documents
 - Tabs for the open documents, with preview tabs like Zed
-- Edit the Markdown source in the window, and save with ⌘S
+- Edit the source in the window, and save with ⌘S
 - Fusen on any text selection, or on a whole document
 - Fusen kinds (`comment`, `question`, `suggestion`, or your own) with descriptions that tell the AI how to handle them
 - Open, outdated, and closed states: see which fusen were added before the document last changed
-- File list of every Markdown file in the project, with open fusen counts (respects `.gitignore`)
+- File list of every Markdown and AsciiDoc file in the project, with open fusen counts (respects `.gitignore`)
 - Prompt output for AI agents, filtered by status and freshness, to stdout or the clipboard
-- Fusen are stored separately in `.fusen/`: your Markdown files change only when you edit and save them yourself
+- Fusen are stored separately in `.fusen/`: your documents change only when you edit and save them yourself
 
 ## How it works with AI agents
 

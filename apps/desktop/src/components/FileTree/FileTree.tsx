@@ -45,7 +45,7 @@ export default function FileTree({ files, current, onOpen, onPin }: Props) {
     });
 
   if (files.length === 0) {
-    return <p className="p-4 text-sm text-neutral-500 dark:text-neutral-400">No Markdown files.</p>;
+    return <p className="p-4 text-sm text-neutral-500 dark:text-neutral-400">No documents.</p>;
   }
 
   const renderDir = (dir: Dir, depth: number) => (

@@ -1,7 +1,7 @@
 //! Operations on the fusen of one document, shared by the CLI and the app.
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 
 use chrono::{Local, SecondsFormat};
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use super::id::{Resolved, new_id, resolve_prefix};
 use super::{Anchor, Fusen, FusenFile, Reply, State, Status};
 use crate::config::is_valid_kind_id;
 use crate::error::{Error, Result};
-use crate::project::Project;
+use crate::project::{Project, is_document};
 
 /// A document and its fusen, as shown in the Fusen window.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -110,6 +110,52 @@ pub fn write_document(
     fs::set_permissions(tmp.path(), permissions).map_err(Error::io(tmp.path()))?;
     tmp.persist(&path).map_err(|e| Error::io(&path)(e.error))?;
     read_document(project, doc)
+}
+
+/// A file that a document includes (AsciiDoc `include::`), as read for the
+/// preview. `hash` and `fusen` are set only if the file is a document, so
+/// that fusen can be added to it and shown.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct IncludedFile {
+    pub path: String,
+    pub content: String,
+    pub hash: Option<String>,
+    pub fusen: Vec<FusenState>,
+}
+
+/// The largest file [`read_include`] reads.
+pub const MAX_INCLUDE_SIZE: u64 = 4 * 1024 * 1024;
+
+/// Reads a file that a document includes. `rel` is from
+/// [`Project::resolve_include`]. Files that are not UTF-8 or larger than
+/// [`MAX_INCLUDE_SIZE`] are refused.
+pub fn read_include(project: &Project, rel: &str) -> Result<IncludedFile> {
+    let path = project.doc_path(rel);
+    let mut bytes = Vec::new();
+    fs::File::open(&path)
+        .and_then(|f| f.take(MAX_INCLUDE_SIZE + 1).read_to_end(&mut bytes))
+        .map_err(Error::io(&path))?;
+    if bytes.len() as u64 > MAX_INCLUDE_SIZE {
+        return Err(Error::TooLarge(rel.to_string()));
+    }
+    let content = String::from_utf8(bytes).map_err(|_| Error::NotUtf8(rel.to_string()))?;
+    if is_document(&path) {
+        // Read again with the fusen, so that the hash matches the content.
+        let doc = read_document(project, rel)?;
+        return Ok(IncludedFile {
+            path: doc.path,
+            content: doc.content,
+            hash: Some(doc.hash),
+            fusen: doc.fusen,
+        });
+    }
+    Ok(IncludedFile {
+        path: rel.to_string(),
+        content,
+        hash: None,
+        fusen: Vec::new(),
+    })
 }
 
 /// The number of `open` and `outdated` fusen on a document.
@@ -406,5 +452,24 @@ mod tests {
             fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o644
         );
+    }
+
+    #[test]
+    fn read_include_reads_documents_with_their_fusen_and_other_files_without() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("ch1.adoc"), "== One\n").unwrap();
+        fs::write(dir.path().join("code.rb"), "puts 1\n").unwrap();
+        fs::write(dir.path().join("bin.dat"), b"\xff\xfe").unwrap();
+        let project = Project::new(dir.path()).unwrap();
+        let doc = read_include(&project, "ch1.adoc").unwrap();
+        assert_eq!(doc.content, "== One\n");
+        assert!(doc.hash.is_some());
+        let code = read_include(&project, "code.rb").unwrap();
+        assert_eq!(code.content, "puts 1\n");
+        assert!(code.hash.is_none());
+        assert!(matches!(
+            read_include(&project, "bin.dat").unwrap_err(),
+            Error::NotUtf8(_)
+        ));
     }
 }

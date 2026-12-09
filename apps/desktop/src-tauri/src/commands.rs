@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use fusen_core::config::{Config, Settings};
-use fusen_core::fusen::ops::{self, DocumentState, NewAnchor};
+use fusen_core::fusen::ops::{self, DocumentState, IncludedFile, NewAnchor};
 use fusen_core::fusen::{Fusen, Status};
 use fusen_core::project::Project;
 use fusen_core::prompt::{self, Filter, Response};
@@ -57,7 +57,7 @@ pub fn get_session(state: State<AppState>, webview: Webview) -> Option<SessionIn
 pub fn list_files(state: State<AppState>, webview: Webview) -> Result<Vec<FileEntry>> {
     with_project(&state, &webview, |project, session| {
         Ok(project
-            .markdown_files(&session.target)
+            .document_files(&session.target)
             .into_iter()
             .map(|path| {
                 // An invalid fusen file should not hide the whole list; its
@@ -73,7 +73,7 @@ pub fn list_files(state: State<AppState>, webview: Webview) -> Result<Vec<FileEn
     })
 }
 
-/// Checks that a link target is a Markdown file in the project, and returns
+/// Checks that a link target is a document in the project, and returns
 /// its path relative to the project root.
 #[tauri::command]
 pub fn resolve_document(state: State<AppState>, webview: Webview, path: String) -> Result<String> {
@@ -88,6 +88,19 @@ pub fn read_document(
 ) -> Result<DocumentState> {
     with_project(&state, &webview, |project, _| {
         ops::read_document(project, &doc(project, &path)?)
+    })
+}
+
+/// Reads a file that an AsciiDoc document includes. `path` is relative to the
+/// project root, or absolute; the file must be inside the project.
+#[tauri::command]
+pub fn read_include(
+    state: State<AppState>,
+    webview: Webview,
+    path: String,
+) -> Result<IncludedFile> {
+    with_project(&state, &webview, |project, _| {
+        ops::read_include(project, &project.resolve_include(&path)?)
     })
 }
 

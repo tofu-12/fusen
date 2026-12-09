@@ -77,6 +77,56 @@ const fusen = (f: Partial<FusenState> & Pick<FusenState, "id" | "kind" | "body">
   ...f,
 });
 
+const guide = `= Token Service Guide
+Alice Example
+:toc:
+:stem: latexmath
+
+An *AsciiDoc* document, with an include and stem:[e^{i\\pi} + 1 = 0].
+
+include::chapters/intro.adoc[leveloffset=+1]
+
+== Example
+
+.Hello
+[source,ruby]
+----
+include::examples/hello.rb[tag=main]
+----
+
+NOTE: Notes are admonitions.
+
+[cols="1,2"]
+|===
+|Key |Value
+
+|issuer
+|https://auth.example.com
+|===
+
+See <<../README.md#,the README>> and xref:spec.md[the spec].
+
+[mermaid]
+....
+graph LR
+  Client --> Server
+....
+
+include::missing.adoc[]
+
+++++
+<img src=x onerror="console.log('XSS')"><script>console.log('XSS2')</script>
+++++
+`;
+
+const intro = `= Introduction
+
+The token service issues tokens.
+
+* Short-lived access tokens
+* Rotated refresh tokens
+`;
+
 const docs: Record<string, DocumentState> = {
   "docs/spec.md": {
     path: "docs/spec.md",
@@ -121,6 +171,26 @@ const docs: Record<string, DocumentState> = {
     ],
   },
   "README.md": { path: "README.md", content: readme, hash: "x", fusen: [] },
+  "docs/guide.adoc": { path: "docs/guide.adoc", content: guide, hash: "g", fusen: [] },
+  "docs/chapters/intro.adoc": {
+    path: "docs/chapters/intro.adoc",
+    content: intro,
+    hash: "i",
+    fusen: [
+      fusen({
+        id: "01K5XQF4G8J2L6N0Q4S8U2W6Y0",
+        kind: "question",
+        body: "Who is the audience?",
+        anchor: { quote: "token service", lines: "3-3" },
+        docHash: "i",
+      }),
+    ],
+  },
+};
+
+/** Files that documents include but that are not documents. */
+const otherFiles: Record<string, string> = {
+  "docs/examples/hello.rb": "# tag::main[]\nputs \"hello\"\n# end::main[]\nputs \"not shown\"\n",
 };
 
 let settings: Settings = {
@@ -174,6 +244,15 @@ export function installMockBackend() {
         return args.path;
       case "read_document":
         return structuredClone(doc());
+      case "read_include": {
+        const path = args.path as string;
+        if (docs[path]) {
+          const d = docs[path];
+          return { path, content: d.content, hash: d.hash, fusen: structuredClone(d.fusen) };
+        }
+        if (otherFiles[path] != null) return { path, content: otherFiles[path], hash: null, fusen: [] };
+        throw `no such file or directory: ${path}`;
+      }
       case "write_document": {
         if (args.docHash !== doc().hash) throw `${args.path} was changed by someone else since it was opened`;
         const d = doc();
@@ -191,6 +270,7 @@ export function installMockBackend() {
           body: args.body as string,
           anchor: (args.anchor as FusenState["anchor"]) ?? null,
           createdAt: localTimestamp(),
+          docHash: doc().hash,
           state: "open",
         });
         doc().fusen.push(f);

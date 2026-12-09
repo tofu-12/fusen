@@ -13,15 +13,17 @@ type Props = {
   text: string;
   /** Changes when the text is replaced from outside, such as by a reload. */
   revision: number;
+  /** Whether to highlight Markdown syntax (AsciiDoc is shown as plain text). */
+  markdown: boolean;
   onChange: (text: string) => void;
   onSave: () => void;
 };
 
 /**
- * Edits the Markdown source. The editor is created once per document, so the
+ * Edits the source of a document. The editor is created once per document, so the
  * cursor, scroll position, and undo history survive saves.
  */
-export default function EditView({ text, revision, onChange, onSave }: Props) {
+export default function EditView({ text, revision, markdown: isMarkdown, onChange, onSave }: Props) {
   const dark = useIsDark();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -56,7 +58,7 @@ export default function EditView({ text, revision, onChange, onSave }: Props) {
             ...defaultKeymap,
             ...historyKeymap,
           ]),
-          markdown(),
+          isMarkdown ? markdown() : [],
           dark ? oneDark : syntaxHighlighting(defaultHighlightStyle),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) handlers.current.onChange(update.state.doc.toString());

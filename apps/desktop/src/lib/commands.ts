@@ -7,6 +7,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import type { DocumentState } from "../bindings/DocumentState";
 import type { FileEntry } from "../bindings/FileEntry";
+import type { IncludedFile } from "../bindings/IncludedFile";
 import type { Fusen } from "../bindings/Fusen";
 import type { NewAnchor } from "../bindings/NewAnchor";
 import type { SessionInfo } from "../bindings/SessionInfo";
@@ -17,7 +18,7 @@ export const getSession = () => invoke<SessionInfo | null>("get_session");
 
 export const listFiles = () => invoke<FileEntry[]>("list_files");
 
-/** Checks that a link target is a Markdown file in the project. */
+/** Checks that a link target is a document in the project. */
 export const resolveDocument = (path: string) => invoke<string>("resolve_document", { path });
 
 /** Opens a URL in the default browser. */
@@ -31,6 +32,9 @@ export const readDocument = (path: string) =>
   invoke<DocumentState>("read_document", { path });
 
 /** Saves an edited document. Rejected if the file changed since `docHash`. */
+/** Reads a file an AsciiDoc document includes (relative to the project root, or absolute). */
+export const readInclude = (path: string) => invoke<IncludedFile>("read_include", { path });
+
 export const writeDocument = (path: string, docHash: string, content: string) =>
   invoke<DocumentState>("write_document", { path, docHash, content });
 
@@ -79,6 +83,10 @@ export const onFilesChanged = (f: () => void): Promise<UnlistenFn> =>
 
 export const onDocumentChanged = (f: (path: string) => void): Promise<UnlistenFn> =>
   listenHere<string>("document-changed", (e) => f(e.payload));
+
+/** Every changed file outside `.fusen/` and `.git/`, relative to the project root. */
+export const onPathsChanged = (f: (paths: string[]) => void): Promise<UnlistenFn> =>
+  listenHere<string[]>("paths-changed", (e) => f(e.payload));
 
 export const onShowSettings = (f: () => void): Promise<UnlistenFn> =>
   listenHere("show-settings", () => f());

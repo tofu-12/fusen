@@ -61,7 +61,7 @@ pub struct PromptDocument {
 /// Documents with no selected fusen are left out.
 pub fn collect(project: &Project, target: &Target, filter: Filter) -> Result<Vec<PromptDocument>> {
     let mut docs = Vec::new();
-    for path in project.markdown_files(target) {
+    for path in project.document_files(target) {
         let Some(file) = FusenFile::read(&project.fusen_path(&path))? else {
             continue;
         };

@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { DocumentState } from "./bindings/DocumentState";
 import type { FileEntry } from "./bindings/FileEntry";
+import type { IncludedFile } from "./bindings/IncludedFile";
 import type { NewAnchor } from "./bindings/NewAnchor";
 import type { SessionInfo } from "./bindings/SessionInfo";
 import type { Settings } from "./bindings/Settings";
 import ConfirmDialog from "./components/ConfirmDialog";
-import DocumentView from "./components/DocumentView/DocumentView";
+import DocumentView, { type FusenTarget } from "./components/DocumentView/DocumentView";
 import FileTree from "./components/FileTree/FileTree";
 import FusenPanel, { type Composer } from "./components/FusenPanel/FusenPanel";
 import SettingsView from "./components/Settings/SettingsView";
@@ -54,6 +55,14 @@ export default function MainWindow() {
   const [pendingLeave, setPendingLeave] = useState<{ message: string; then: () => void } | null>(null);
   // The result of the last Copy, shown on the button for a moment.
   const [copyResult, setCopyResult] = useState<"copied" | "empty" | null>(null);
+  // The documents the current AsciiDoc document includes, as last rendered,
+  // to show their fusen in the panel too.
+  const [included, setIncluded] = useState<IncludedFile[]>([]);
+  // Changes when the fusen changed, so that the preview reads the included
+  // documents again.
+  const [reloadKey, setReloadKey] = useState(0);
+  // A fusen to select once its document, opened from another one, is loaded.
+  const pendingSelect = useRef<{ path: string; id: string } | null>(null);
 
   const currentPathRef = useRef(currentPath);
   currentPathRef.current = currentPath;
@@ -147,6 +156,7 @@ export default function MainWindow() {
     setComposer(null);
     setEditingId(null);
     setDoc(null);
+    setIncluded([]);
     loadDoc(currentPath);
   }, [currentPath, loadDoc]);
 
@@ -260,23 +270,52 @@ export default function MainWindow() {
   }, []);
 
   const startFusen = useCallback(
-    (kind: string, anchor: NewAnchor | null) => {
+    (kind: string, anchor: NewAnchor | null, target?: FusenTarget) => {
       if (!doc) return;
       changeTab(doc.path, (t) => ({ ...t, preview: false }));
-      setComposer({ kind, anchor, docHash: doc.hash });
+      setComposer(
+        target
+          ? { kind, anchor, docHash: target.hash, path: target.path }
+          : { kind, anchor, docHash: doc.hash },
+      );
     },
     [doc, changeTab],
   );
 
+  /** Opens a document that the current one includes, and selects a fusen on it. */
+  const openFusen = useCallback(
+    (path: string, id: string) => {
+      pendingSelect.current = { path, id };
+      setTabs((t) => openTab(t, path, false));
+    },
+    [],
+  );
+
+  // A fusen to select in a document that was not opened is forgotten.
+  useEffect(() => {
+    if (pendingSelect.current && pendingSelect.current.path !== currentPath) pendingSelect.current = null;
+  }, [currentPath]);
+
+  useEffect(() => {
+    const pending = pendingSelect.current;
+    if (!doc || !pending || pending.path !== doc.path) return;
+    pendingSelect.current = null;
+    if (doc.fusen.some((f) => f.id === pending.id)) selectFusen(pending.id, true);
+  }, [doc, selectFusen]);
+
+
   // A fusen deleted elsewhere (for example with git) cannot stay in edit mode.
   useEffect(() => {
-    if (editingId && doc && !doc.fusen.some((f) => f.id === editingId)) setEditingId(null);
-  }, [doc, editingId]);
+    if (!editingId || !doc) return;
+    const exists = [doc, ...included].some((d) => d.fusen.some((f) => f.id === editingId));
+    if (!exists) setEditingId(null);
+  }, [doc, included, editingId]);
 
   // While a fusen is being written or edited, others cannot be added or edited.
   const busy = composer !== null || editingId !== null;
 
   const refresh = useCallback(() => {
+    setReloadKey((k) => k + 1);
     loadDoc(currentPathRef.current);
     loadFiles();
   }, [loadDoc, loadFiles]);
@@ -455,6 +494,9 @@ export default function MainWindow() {
                   onAddDocumentFusen={() => startFusen(kinds[0]?.id ?? "comment", null)}
                   anchorRequest={anchorRequest && anchorRequest.path === doc?.path ? anchorRequest : null}
                   onFollowLink={followLink}
+                  onOpenFusen={openFusen}
+                  onIncludedChange={setIncluded}
+                  reloadKey={reloadKey}
                   mode={mode}
                   onModeChange={(m) => {
                     if (!currentPath) return;
@@ -497,6 +539,8 @@ export default function MainWindow() {
               onEditingChange={setEditingId}
               onSelect={(id) => selectFusen(id, true)}
               onChanged={refresh}
+              included={included}
+              onOpen={openFusen}
               onError={report}
             />
           </aside>

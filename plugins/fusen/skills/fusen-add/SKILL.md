@@ -1,11 +1,11 @@
 ---
 name: fusen-add
-description: Reviews a Markdown document and leaves fusen (review comments) on the passages worth pointing out, with the fusen CLI. Use when asked to review a document with fusen, or to add fusen to it.
+description: Reviews a Markdown or AsciiDoc document and leaves fusen (review comments) on the passages worth pointing out, with the fusen CLI. Use when asked to review a document with fusen, or to add fusen to it.
 ---
 
 # Add fusen to a document
 
-Read a Markdown document and add a fusen (a review comment anchored to lines of the document) to each passage worth pointing out, using the `fusen` command. The user reads the fusen later in the Fusen window.
+Read a Markdown or AsciiDoc document and add a fusen (a review comment anchored to lines of the document) to each passage worth pointing out, using the `fusen` command. The user reads the fusen later in the Fusen window.
 
 ## Follow the request first
 
@@ -37,7 +37,7 @@ EOF
 ```
 
 - `--lines` is the line or lines the fusen refers to, as `5` or `5-8`. Leave out `--lines` (and `--quote`) for a fusen on the whole document, such as a missing section.
-- `--quote` narrows the fusen to part of the lines. Copy the text exactly as it is in the file, including Markdown such as `**` and backticks. Keep it short, but long enough to show what you mean. Leave out `--quote` to quote the whole lines. If the quote is not in the lines, `fusen add` fails; fix the quote and try again.
+- `--quote` narrows the fusen to part of the lines. Copy the text exactly as it is in the file, including Markdown or AsciiDoc syntax such as `**` and backticks. Keep it short, but long enough to show what you mean. Leave out `--quote` to quote the whole lines. If the quote is not in the lines, `fusen add` fails; fix the quote and try again.
 - Put the quote in single quotes, so that `$`, backticks, and `"` are not changed by the shell. Write a `'` in the quote as `'\''`.
 - `--kind` defaults to `comment`.
 - The text of the fusen is read from standard input when the message is `-`. Use a here-document with a quoted delimiter (`<<'EOF'`) so the text is passed as is.
