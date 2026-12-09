@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { DocumentState } from "../../bindings/DocumentState";
+import type { FusenState } from "../../bindings/FusenState";
+import type { IncludedFile } from "../../bindings/IncludedFile";
 import type { Kind } from "../../bindings/Kind";
 import type { NewAnchor } from "../../bindings/NewAnchor";
 import type { State } from "../../bindings/State";
@@ -27,8 +29,12 @@ const EMPTY: Record<State, string> = {
   closed: "No closed fusen.",
 };
 
-/** A fusen being written. `anchor` is null for a fusen on the whole document. */
-export type Composer = { kind: string; anchor: NewAnchor | null; docHash: string };
+/**
+ * A fusen being written. `anchor` is null for a fusen on the whole document.
+ * `path` is set for a fusen on a document that this one includes (AsciiDoc
+ * `include::`); `docHash` is the hash of the document the fusen goes to.
+ */
+export type Composer = { kind: string; anchor: NewAnchor | null; docHash: string; path?: string };
 
 type Props = {
   doc: DocumentState;
@@ -40,8 +46,18 @@ type Props = {
   onEditingChange: (id: string | null) => void;
   onSelect: (id: string) => void;
   onChanged: () => void;
+  /**
+   * The documents that this one includes (AsciiDoc `include::`). Their fusen
+   * are listed after the document's own, and act on their own files.
+   */
+  included: IncludedFile[];
+  /** Opens an included document and selects a fusen on it. */
+  onOpen: (path: string, id: string) => void;
   onError: (e: unknown) => void;
 };
+
+/** A fusen in the list, and the document it is on. */
+type Item = FusenState & { path: string; included: boolean };
 
 export default function FusenPanel({
   doc,
@@ -53,11 +69,19 @@ export default function FusenPanel({
   onEditingChange,
   onSelect,
   onChanged,
+  included,
+  onOpen,
   onError,
 }: Props) {
   const [tab, setTab] = useState<State>("open");
-  const sorted = useMemo(() => sortFusen(doc.fusen), [doc.fusen]);
-  const count = (state: State) => doc.fusen.filter((f) => f.state === state).length;
+  const sorted = useMemo<Item[]>(
+    () => [
+      ...sortFusen(doc.fusen).map((f) => ({ ...f, path: doc.path, included: false })),
+      ...included.flatMap((d) => sortFusen(d.fusen).map((f) => ({ ...f, path: d.path, included: true }))),
+    ],
+    [doc.fusen, doc.path, included],
+  );
+  const count = (state: State) => sorted.filter((f) => f.state === state).length;
   const shown = sorted.filter((f) => f.state === tab);
   const busy = composer !== null || editingId !== null;
   const bulk = BULK[tab];
@@ -81,10 +105,16 @@ export default function FusenPanel({
     });
 
   const runBulk = async () => {
-    const ids = [...checked];
+    // The checked fusen, by the document they are on.
+    const byPath = new Map<string, string[]>();
+    for (const f of sorted) {
+      if (checked.has(f.id)) byPath.set(f.path, [...(byPath.get(f.path) ?? []), f.id]);
+    }
     try {
-      if (bulk?.status) await api.setStatus(doc.path, ids, bulk.status);
-      else await api.deleteFusen(doc.path, ids);
+      for (const [path, ids] of byPath) {
+        if (bulk?.status) await api.setStatus(path, ids, bulk.status);
+        else await api.deleteFusen(path, ids);
+      }
       setChecked(new Set());
       onChanged();
     } catch (e) {
@@ -94,7 +124,7 @@ export default function FusenPanel({
 
   // Show the tab of a fusen selected in the document.
   useEffect(() => {
-    const selected = doc.fusen.find((f) => f.id === selectedId);
+    const selected = sorted.find((f) => f.id === selectedId);
     if (selected) setTab(selected.state);
     // Only when the selection changes, so closing a fusen keeps the tab.
   }, [selectedId]);
@@ -175,7 +205,9 @@ export default function FusenPanel({
         {shown.map((f) => (
           <FusenCard
             key={f.id}
-            path={doc.path}
+            path={f.path}
+            from={f.included ? f.path : undefined}
+            onOpen={f.included ? () => onOpen(f.path, f.id) : undefined}
             fusen={f}
             kinds={kinds}
             selected={f.id === selectedId}
@@ -221,7 +253,7 @@ function NewFusen({
     setSaving(true);
     try {
       const fusen = await api.addFusen({
-        path: doc.path,
+        path: composer.path ?? doc.path,
         docHash: composer.docHash,
         kind: composer.kind,
         body,
@@ -238,7 +270,10 @@ function NewFusen({
   return (
     <div className="rounded-lg border border-sky-300 bg-white dark:bg-neutral-900 p-3 shadow-sm">
       <div className="mb-2 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-        <span>New fusen · {composer.anchor ? lineLabel(composer.anchor.lines) : "Document"}</span>
+        <span>
+          New fusen · {composer.anchor ? lineLabel(composer.anchor.lines) : "Document"}
+          {composer.path && ` in ${composer.path}`}
+        </span>
       </div>
       <KindPicker kinds={kinds} value={composer.kind} onChange={(kind) => onChange({ ...composer, kind })} />
       {composer.anchor && <Quote text={composer.anchor.quote} />}

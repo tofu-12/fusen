@@ -25,10 +25,10 @@ flowchart TB
 
 | Component | Role |
 |---|---|
-| `fusen-core` | Reads and writes fusen files ([Fusen Review Format v1](fusen-format/v1.md)) and the settings file ([Fusen Config Format v1](config-format/v1.md)), generates prompts, computes `docHash`, and finds Markdown files. All logic shared by the CLI and the app lives here. |
+| `fusen-core` | Reads and writes fusen files ([Fusen Review Format v1](fusen-format/v1.md)) and the settings file ([Fusen Config Format v1](config-format/v1.md)), generates prompts, computes `docHash`, and finds documents (Markdown and AsciiDoc files). All logic shared by the CLI and the app lives here. |
 | `fusen` (`apps/cli`) | The `fusen` command ([command reference](cli.md)). `fusen <path>` launches Fusen.app with `--root <dir> --path <path>` (and `--window <name>` if given) and exits; if Fusen.app is already running, `tauri-plugin-single-instance` passes the arguments to it. The app is looked up in `$FUSEN_APP`, then `/Applications` and `~/Applications`. All other commands run without Fusen.app. |
 | Tauri app | The Rust side of Fusen.app. Keeps the open project of each window, exposes `fusen-core` to the UI as Tauri commands, and notifies the windows showing a project of file changes through events. |
-| UI | The screens of Fusen.app ([window reference](gui.md)): the Markdown view, fusen, and settings. |
+| UI | The screens of Fusen.app ([window reference](gui.md)): the Markdown and AsciiDoc views, fusen, and settings. |
 
 ## 2. Directory structure
 
@@ -44,7 +44,7 @@ fusen/
 │       └── src/
 │           ├── lib.rs
 │           ├── error.rs        # Errors and their messages
-│           ├── project.rs      # Project root, path resolution, Markdown file discovery
+│           ├── project.rs      # Project root, path resolution, document discovery
 │           ├── config.rs       # Settings file types, reading and writing
 │           ├── prompt.rs       # Prompt generation
 │           └── fusen/          # Fusen files
@@ -74,14 +74,16 @@ fusen/
 │       │   │   ├── FusenPanel/      # Fusen list and replies
 │       │   │   └── Settings/        # Settings
 │       │   ├── lib/
+│       │   │   ├── asciidoc.ts      # AsciiDoc preview: Asciidoctor.js conversion, include processor, sanitizing, mapping rendered text to source lines
 │       │   │   ├── commands.ts      # Tauri command calls and events
+│       │   │   ├── documents.ts     # Which documents are AsciiDoc
 │       │   │   ├── frontMatter.ts   # YAML front matter as a table in the preview
 │       │   │   ├── fusen.ts         # Sorting fusen and locating them in the document
 │       │   │   ├── kinds.ts         # Kind colors and palette
 │       │   │   ├── links.ts         # Targets of links and images in the preview
 │       │   │   ├── tabs.ts          # Opening and closing tabs, unsaved edits
 │       │   │   ├── markdown.ts      # remark and rehype plugins for the preview
-│       │   │   ├── sourceMap.ts     # Maps selections to source line numbers
+│       │   │   ├── sourceMap.ts     # Maps selections to source line numbers, and the included file (`data-f`)
 │       │   │   └── theme.ts         # Light and dark appearance
 │       │   ├── dev/
 │       │   │   └── mockBackend.ts   # In-memory backend for `pnpm dev` in a browser
@@ -95,9 +97,9 @@ fusen/
 │               ├── main.rs
 │               ├── lib.rs           # App setup, menu, windows
 │               ├── session.rs       # The open project, launch arguments
-│               ├── commands.rs      # Tauri commands exposed to the UI
+│               ├── commands.rs      # Tauri commands exposed to the UI, including `read_include`
 │               ├── images.rs        # Images in the project, served to the preview
-│               └── watcher.rs       # File watching
+│               └── watcher.rs       # File watching; `paths-changed` event for changed paths outside `.fusen/` and `.git/`
 ├── plugins/
 │   └── fusen/                  # Claude Code plugin
 │       ├── .claude-plugin/     # Plugin manifest
@@ -126,7 +128,7 @@ fusen/
 | Atomic file writes | `tempfile` |
 | Errors | `thiserror` |
 | docHash | `sha1` |
-| Markdown file discovery | `ignore`, which respects `.gitignore` |
+| Document discovery | `ignore`, which respects `.gitignore` |
 | Clipboard (`--copy`) | `arboard` |
 | TypeScript type generation | `ts-rs` |
 
@@ -153,6 +155,9 @@ fusen/
 | Code block highlighting | `rehype-highlight` |
 | Mermaid diagrams | `mermaid` |
 | Math | `remark-math` + `rehype-katex`, with the GitHub syntax |
+| AsciiDoc preview | `@asciidoctor/core` (Asciidoctor.js), loaded only when an AsciiDoc document is opened |
+| AsciiDoc HTML to preview | `hast-util-from-html` + `hast-util-to-jsx-runtime` |
+| Sanitizing AsciiDoc HTML | `hast-util-sanitize` |
 | Source view | CodeMirror 6 (read-only) |
 | Edit view | CodeMirror 6, with `@codemirror/commands` for undo and key bindings |
 

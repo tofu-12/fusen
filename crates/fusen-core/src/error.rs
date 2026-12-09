@@ -8,10 +8,14 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 pub enum Error {
     #[error("no such file or directory: {0}")]
     NoSuchPath(String),
-    #[error("not a Markdown file or directory: {0}")]
-    NotMarkdown(String),
-    #[error("not a Markdown file: {0}")]
-    NotMarkdownFile(String),
+    #[error("not a Markdown or AsciiDoc file or directory: {0}")]
+    NotDocument(String),
+    #[error("not a Markdown or AsciiDoc file: {0}")]
+    NotDocumentFile(String),
+    #[error("not a file: {0}")]
+    NotAFile(String),
+    #[error("file is too large: {0}")]
+    TooLarge(String),
     #[error("path is outside the project root: {0}")]
     OutsideRoot(String),
     #[error("unknown key: {0}")]

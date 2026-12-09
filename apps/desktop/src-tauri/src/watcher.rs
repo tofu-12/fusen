@@ -20,10 +20,17 @@ pub const FILES_CHANGED: &str = "files-changed";
 pub const DOCUMENT_CHANGED: &str = "document-changed";
 pub const SETTINGS_CHANGED: &str = "settings-changed";
 pub const IMAGES_CHANGED: &str = "images-changed";
+pub const PATHS_CHANGED: &str = "paths-changed";
 
-/// Watches a project. Changes to Markdown files and fusen files are sent as
+/// The most paths sent in one `paths-changed` event.
+const MAX_CHANGED_PATHS: usize = 1000;
+
+/// Watches a project. Changes to documents and fusen files are sent as
 /// `document-changed` (with the document path) and `files-changed`, and
 /// changes to images as `images-changed`, to the windows showing the project.
+/// Every change outside `.fusen/` and `.git/` is also sent as `paths-changed`
+/// (with the paths), so that the preview of an AsciiDoc document can update
+/// when a file it includes changes.
 pub fn watch_project(
     app: &AppHandle,
     project: &Project,
@@ -35,6 +42,15 @@ pub fn watch_project(
         let events: Vec<notify_debouncer_mini::DebouncedEvent> = events;
         if events.iter().any(|e| images::media_type(&e.path).is_some()) {
             emit_to_project(&app, &project_for_events, IMAGES_CHANGED, ());
+        }
+        let paths: BTreeSet<String> = events
+            .iter()
+            .filter_map(|e| project_for_events.rel_path(&e.path))
+            .collect();
+        // A build can change thousands of files at once; those batches are
+        // not sent.
+        if !paths.is_empty() && paths.len() <= MAX_CHANGED_PATHS {
+            emit_to_project(&app, &project_for_events, PATHS_CHANGED, paths);
         }
         let docs: BTreeSet<String> = events
             .iter()

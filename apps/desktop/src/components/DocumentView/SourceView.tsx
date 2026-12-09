@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import type { Kind } from "../../bindings/Kind";
 import type { Located } from "../../lib/fusen";
+import { isAsciidoc } from "../../lib/documents";
 import { kindOf, tint } from "../../lib/kinds";
 import { anchorFromRange } from "../../lib/sourceMap";
 import { useIsDark } from "../../lib/theme";
@@ -108,7 +109,7 @@ export default function SourceView({
           EditorView.editable.of(false),
           EditorView.lineWrapping,
           lineNumbers(),
-          markdown(),
+          isAsciidoc(doc.path) ? [] : markdown(),
           dark ? oneDark : syntaxHighlighting(defaultHighlightStyle),
           compartment.current.of([]),
           EditorView.domEventHandlers({
@@ -138,7 +139,7 @@ export default function SourceView({
       view.destroy();
       viewRef.current = null;
     };
-  }, [doc.content, dark]);
+  }, [doc.path, doc.content, dark]);
 
   useEffect(() => {
     const view = viewRef.current;

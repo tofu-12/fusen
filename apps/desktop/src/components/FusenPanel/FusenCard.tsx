@@ -45,7 +45,12 @@ export function Quote({ text }: { text: string }) {
 }
 
 type Props = {
+  /** The document the fusen is on. */
   path: string;
+  /** Set for a fusen on a document that the open one includes: its path. */
+  from?: string;
+  /** Opens the document the fusen is on, for a fusen from an included document. */
+  onOpen?: () => void;
   fusen: FusenState;
   kinds: Kind[];
   selected: boolean;
@@ -62,6 +67,8 @@ type Props = {
 
 export default function FusenCard({
   path,
+  from,
+  onOpen,
   fusen,
   kinds,
   selected,
@@ -155,6 +162,25 @@ export default function FusenCard({
         )}
         <span className="flex-none" title={fusen.createdAt}>{formatTime(fusen.createdAt)}</span>
       </div>
+
+      {from && (
+        <div className="mt-1.5 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+          <span className="min-w-0 flex-1 truncate" title={from}>
+            in {from}
+          </span>
+          {onOpen && (
+            <button
+              className="shrink-0 rounded px-1.5 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+              }}
+            >
+              Open
+            </button>
+          )}
+        </div>
+      )}
 
       {fusen.anchor && <Quote text={fusen.anchor.quote} />}
 

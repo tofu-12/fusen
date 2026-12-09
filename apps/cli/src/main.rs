@@ -7,7 +7,7 @@ use clap::{Parser, Subcommand};
 use fusen_core::config::RESPONSES;
 use fusen_core::fusen::anchor::LineRange;
 
-/// Local Markdown review tool for AI-assisted writing.
+/// Local Markdown and AsciiDoc review tool for AI-assisted writing.
 #[derive(Parser)]
 #[command(
     name = "fusen",
@@ -19,7 +19,7 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
 
-    /// Open a Markdown file or directory in the Fusen window
+    /// Open a Markdown or AsciiDoc file, or a directory, in the Fusen window
     path: Option<PathBuf>,
 
     /// Open the path in a named window instead of the main window

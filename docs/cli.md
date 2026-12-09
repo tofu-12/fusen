@@ -24,7 +24,7 @@
 
 `fusen` treats the directory it runs in as the project root. It does not search parent directories, so run it from the project root to work with that project's fusen.
 Fusen are stored in `.fusen/` at the project root (see [Fusen Review Format v1](fusen-format/v1.md)). Paths passed as arguments must be inside the project root.
-Markdown files are files with the extension `.md`, in any case (`.MD` also counts).
+Documents are Markdown files (extension `.md`) and AsciiDoc files (extension `.adoc` or `.asciidoc`). Extensions are compared without case (`.MD` also counts).
 
 Each fusen is in exactly one of three states:
 
@@ -77,7 +77,7 @@ fusen add <file> [<message>] [--lines <range>] [--quote <text>] [--kind <id>]
 
 ### 2.1 `fusen <path>`
 
-Opens the Fusen window, with the Markdown files in the project on the left, the document in the center, and its fusen on the right.
+Opens the Fusen window, with the documents in the project on the left, the document in the center, and its fusen on the right.
 
 ```sh
 cd ~/proj
@@ -89,7 +89,7 @@ The argument determines which files are listed and which document is opened firs
 | Command | Example | Files listed | Document opened first |
 |---|---|---|---|
 | `fusen <dir>` | `fusen .`<br>`fusen docs/` | Files under the directory | None |
-| `fusen <file>` | `fusen docs/spec.md` | Only the file | The file (`.md`) |
+| `fusen <file>` | `fusen docs/spec.md` | Only the file | The file |
 
 `fusen` exits as soon as the window opens, so you can keep working in the terminal.
 The path opens in the main window. If it is already open, `fusen` shows the path in it instead of opening a new one. Running `fusen` from a different project root switches the window to that project.
@@ -194,7 +194,7 @@ Reply from alice at 2026-09-24T18:20:00+09:00:
     Thanks. Please also mention the S256 method.
 ```
 
-- `<file>` is the Markdown file (`.md`) the fusen is on.
+- `<file>` is the Markdown or AsciiDoc file the fusen is on.
 - `<id>` can be shortened to any prefix that matches only one fusen on the document.
 - `State` is `open`, `outdated`, or `closed` (see [Usage](#1-usage)).
 - For a fusen on the whole document, `Location` is the document path only, and `Quote` is not shown.
@@ -217,7 +217,7 @@ The argument determines which documents are included.
 | Command | Documents included |
 |---|---|
 | `fusen prompt <dir>` | Documents under the directory that have matching fusen |
-| `fusen prompt <file>` | The file (`.md`) |
+| `fusen prompt <file>` | The file |
 
 Documents are found the same way as in the file list of the Fusen window; files excluded by `.gitignore` are skipped.
 If no fusen match, nothing is written and a message is shown instead.
@@ -374,7 +374,7 @@ closed 01K5XQ3M8ZJ4T7R2N9B6W1C0VE (docs/spec.md:5)
 closed 01K5XQ7F1Y0S3H6D9K2M5P8R4T (docs/spec.md:7-8)
 ```
 
-- `<file>` is the Markdown file (`.md`) the fusen are on.
+- `<file>` is the Markdown or AsciiDoc file the fusen are on.
 - Without `<id>`, all fusen on the document are closed or reopened. One or more IDs can be given.
 - An ID can be shortened to any prefix that matches only one fusen on the document, like a git commit hash.
 - If some IDs cannot be found, the others are still closed or reopened, and an error is shown for each missing ID.
@@ -392,7 +392,7 @@ $ fusen reply docs/spec.md 01K5XQ3M "Added a note about PKCE." --author claude-c
 replied to 01K5XQ3M8ZJ4T7R2N9B6W1C0VE (docs/spec.md:5)
 ```
 
-- `<file>` is the Markdown file (`.md`) the fusen is on.
+- `<file>` is the Markdown or AsciiDoc file the fusen is on.
 - `<id>` can be shortened to any prefix that matches only one fusen on the document.
 - If `<message>` is `-`, the message is read from standard input. This is useful for multi-line replies.
 
@@ -420,7 +420,7 @@ $ fusen add docs/spec.md "Mention that PKCE is required." --lines 5 --quote "aut
 added 01K5XQ3M8ZJ4T7R2N9B6W1C0VE (docs/spec.md:5)
 ```
 
-- `<file>` is the Markdown file (`.md`) to add the fusen to.
+- `<file>` is the Markdown or AsciiDoc file to add the fusen to.
 - `<message>` is the text of the fusen. Without it, the fusen has no text and only marks the passage. If `<message>` is `-`, the text is read from standard input, as in `fusen reply`.
 - Without `--lines`, the fusen is on the whole document.
 - With `--lines` only, the fusen quotes the whole lines, without leading and trailing whitespace. With `--quote`, the quote must be in the lines, exactly as it is in the file; the fusen is then on the lines the quote spans, which may be fewer than the lines given. If the quote appears more than once in the lines, the first one is used.
@@ -446,8 +446,8 @@ When an error occurs, `fusen` prints a message and exits. The Fusen window does 
 | Message | Cause |
 |---|---|
 | `no such file or directory: <path>` | The path does not exist. Check the spelling and the directory `fusen` is run from. |
-| `not a Markdown file or directory: <path>` | `fusen` works only with Markdown files (`.md`) and directories. |
-| `not a Markdown file: <path>` | `fusen show`, `fusen close`, `fusen reopen`, `fusen reply`, or `fusen add` was given a directory. These commands work only with Markdown files. |
+| `not a Markdown or AsciiDoc file or directory: <path>` | `fusen` works only with Markdown files, AsciiDoc files, and directories. |
+| `not a Markdown or AsciiDoc file: <path>` | `fusen show`, `fusen close`, `fusen reopen`, `fusen reply`, or `fusen add` was given a directory. These commands work only with Markdown and AsciiDoc files. |
 | `path is outside the project root: <path>`<br>`hint: run fusen from a directory that contains this path` | The project root is the directory `fusen` is run from. Files outside it cannot be used. |
 | `Fusen.app not found`<br>`hint: install Fusen.app in /Applications, or set FUSEN_APP to its executable` | `fusen <path>` could not find Fusen.app in `/Applications` or `~/Applications`. |
 | `unknown key: <key>`<br>`hint: available keys are user.name, prompt.language, prompt.response, appearance.theme, kinds.<id>.label, kinds.<id>.description, kinds.<id>.color` | Only the keys listed in [Keys](#221-keys) can be set. |

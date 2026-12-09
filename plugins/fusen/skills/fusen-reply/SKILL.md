@@ -1,11 +1,11 @@
 ---
 name: fusen-reply
-description: Reads the open fusen (review comments) on a Markdown document and replies to the ones you have something to say about, with the fusen CLI. Use when asked to review or comment on the fusen of a document.
+description: Reads the open fusen (review comments) on a Markdown or AsciiDoc document and replies to the ones you have something to say about, with the fusen CLI. Use when asked to review or comment on the fusen of a document.
 ---
 
 # Reply to the fusen on a document
 
-Read the `open` fusen on a Markdown document, and reply to each one you have something to add to, using the `fusen` command. The user reads the replies later in the Fusen window. A fusen is a review comment anchored to lines of the document.
+Read the `open` fusen on a Markdown or AsciiDoc document, and reply to each one you have something to add to, using the `fusen` command. The user reads the replies later in the Fusen window. A fusen is a review comment anchored to lines of the document.
 
 ## Follow the request first
 

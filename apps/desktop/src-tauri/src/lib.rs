@@ -250,6 +250,7 @@ pub fn run() {
             commands::list_files,
             commands::read_document,
             commands::write_document,
+            commands::read_include,
             commands::add_fusen,
             commands::edit_fusen,
             commands::delete_fusen,

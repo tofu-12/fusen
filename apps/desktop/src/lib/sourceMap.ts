@@ -7,6 +7,10 @@
 // and the `> ` of block quotes. A rendered formula has nothing to align with
 // its TeX source, so it is one atomic leaf (`data-atom`): a selection in it
 // covers the whole formula.
+//
+// In AsciiDoc, text can come from an included file. Its leaves name the file
+// (`data-f`, relative to the project root); leaves without it are in the
+// document itself (see asciidoc.ts).
 
 import type { Element, ElementContent, Root, RootContent } from "hast";
 
@@ -176,8 +180,14 @@ function dataRange(el: Element | HTMLElement): SourceRange {
   return { start: Number(h.dataset.s), end: Number(h.dataset.e) };
 }
 
-function leaves(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>("[data-leaf]"));
+/** The file of a leaf: `""` for the document itself. */
+function fileOf(leaf: HTMLElement): string {
+  return leaf.dataset.f ?? "";
+}
+
+/** The leaves of `file` (`""` for the document itself). */
+function leaves(root: HTMLElement, file: string): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>("[data-leaf]")).filter((l) => fileOf(l) === file);
 }
 
 /** The number of characters of `el`'s text before the point. */
@@ -210,12 +220,13 @@ function comparePoint(el: HTMLElement, node: Node, offset: number): number {
 /** Converts a DOM point to a source offset, and returns the leaf it is in. */
 function pointToSource(
   root: HTMLElement,
+  file: string,
   source: string,
   node: Node,
   offset: number,
   edge: "start" | "end",
 ): { offset: number; leaf: HTMLElement } | null {
-  const all = leaves(root);
+  const all = leaves(root, file);
   let leaf: HTMLElement | undefined;
   let t = 0;
   if (edge === "start") {
@@ -278,26 +289,44 @@ function includeSyntax(
   return offset;
 }
 
-/** Converts a DOM selection range in the preview to an anchor. */
+/**
+ * Converts a DOM selection range in the preview to an anchor, in the file
+ * where the selection starts (`""` for the document itself). A selection
+ * that runs into another file ends where the first file's text does.
+ * `sourceOf` gives the content of a file.
+ */
 export function selectionToAnchor(
   root: HTMLElement,
-  source: string,
+  sourceOf: (file: string) => string | undefined,
   range: Range,
-): NewAnchor | null {
+): { anchor: NewAnchor; file: string } | null {
   if (!root.contains(range.commonAncestorContainer)) return null;
-  const start = pointToSource(root, source, range.startContainer, range.startOffset, "start");
-  const end = pointToSource(root, source, range.endContainer, range.endOffset, "end");
+  const first = Array.from(root.querySelectorAll<HTMLElement>("[data-leaf]")).find(
+    (l) => comparePoint(l, range.startContainer, range.startOffset) <= 0,
+  );
+  if (!first) return null;
+  const file = fileOf(first);
+  const source = sourceOf(file);
+  if (source == null) return null;
+  const start = pointToSource(root, file, source, range.startContainer, range.startOffset, "start");
+  const end = pointToSource(root, file, source, range.endContainer, range.endOffset, "end");
   if (!start || !end) return null;
   const s = includeSyntax(root, range, start.leaf, start.offset, "start");
   const e = includeSyntax(root, range, end.leaf, end.offset, "end");
   if (e <= s) return null;
-  return anchorFromRange(source, { start: s, end: e });
+  const anchor = anchorFromRange(source, { start: s, end: e });
+  return anchor && { anchor, file };
 }
 
-/** Converts a source range to DOM ranges in the preview, one per leaf. */
-export function sourceToDomRanges(root: HTMLElement, source: string, target: SourceRange): Range[] {
+/** Converts a source range in `file` to DOM ranges in the preview, one per leaf. */
+export function sourceToDomRanges(
+  root: HTMLElement,
+  file: string,
+  source: string,
+  target: SourceRange,
+): Range[] {
   const ranges: Range[] = [];
-  for (const leaf of leaves(root)) {
+  for (const leaf of leaves(root, file)) {
     const { start, end } = dataRange(leaf);
     if (end <= target.start || start >= target.end) continue;
     if (leaf.dataset.atom != null) {

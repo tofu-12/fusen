@@ -6,6 +6,8 @@
 - [2. Document](#2-document)
   - [2.1 Tabs](#21-tabs)
   - [2.2 Editing](#22-editing)
+  - [2.3 AsciiDoc](#23-asciidoc)
+    - [2.3.1 Includes](#231-includes)
 - [3. Fusen](#3-fusen)
   - [3.1 Adding a fusen](#31-adding-a-fusen)
   - [3.2 Fusen list](#32-fusen-list)
@@ -19,19 +21,19 @@
 
 ## 1. File list
 
-The left side of the window shows a tree of the Markdown files (`.md`, in any case) in the project and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)).
+The left side of the window shows a tree of the documents in the project, Markdown files (`.md`) and AsciiDoc files (`.adoc`, `.asciidoc`), compared without case, and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)).
 
 The button with a folder tree at the bottom left of the window shows or hides the file list (see [6](#6-window)). The Copy prompt button at the bottom of the file list copies the prompt for the open fusen in the listed files to the clipboard, like `fusen prompt --copy` (see the [command reference](cli.md#25-fusen-prompt-path)). The Settings button below it opens the settings (see [4](#4-settings)). The version of Fusen is shown below it.
 
 | Launched with | Files listed | File list |
 |---|---|---|
-| `fusen <dir>` | `.md` files under the directory | Shown |
+| `fusen <dir>` | Documents under the directory | Shown |
 | `fusen <file>` | Only the file | Hidden |
 
 - Files excluded by `.gitignore` (including `.ignore` and the global gitignore), `.git/`, and `.fusen/` are not listed.
 - Each file shows the number of its `open` fusen and, in yellow, the number of its `outdated` fusen. Counts of zero are not shown.
 - Added, deleted, and renamed files are reflected automatically.
-- If there are no Markdown files, the file list says "No Markdown files."
+- If there are no documents, the file list says "No documents."
 
 ## 2. Document
 
@@ -41,9 +43,9 @@ Three icon buttons at the top right switch between the views: a page for Preview
 
 | View | Description |
 |---|---|
-| Preview | Renders GitHub Flavored Markdown (tables, task lists, code blocks, and so on). Mermaid code blocks are rendered as diagrams. Math is rendered with KaTeX, written as on GitHub: `$...$` or $`...`$ inline, and `$$...$$` or a `math` code block for a block. YAML front matter (between `---` lines at the top of the file) is shown as a two-column table: the key in the first column and its value in the second. Nested mappings and lists become nested tables. Images in the project are shown too. |
-| Source | Shows the Markdown source as is, with line numbers. |
-| Edit | Edits the Markdown source (see [2.2](#22-editing)). |
+| Preview | For Markdown, renders GitHub Flavored Markdown (tables, task lists, code blocks, and so on). Mermaid code blocks are rendered as diagrams. Math is rendered with KaTeX, written as on GitHub: `$...$` or $`...`$ inline, and `$$...$$` or a `math` code block for a block. YAML front matter (between `---` lines at the top of the file) is shown as a two-column table: the key in the first column and its value in the second. Nested mappings and lists become nested tables. Images in the project are shown too. AsciiDoc is rendered differently (see [2.3](#23-asciidoc)). |
+| Source | Shows the source as is, with line numbers. |
+| Edit | Edits the source (see [2.2](#22-editing)). |
 
 - Ranges with a fusen are highlighted in the color of the fusen's kind (see [4](#4-settings)), like a sticky note on the page, and a fusen marker is shown beside the line. Colors are shown at 75% transparency. Click a highlight or marker to select its fusen. The selected fusen is highlighted in a darker color.
 - Fusen can be added in the preview and source views. A selection that includes part of a formula covers the whole formula, and the fusen quotes its TeX source. For parts that cannot be selected in the preview, such as Mermaid diagrams, switch to the source view.
@@ -55,10 +57,10 @@ Clicking a link in the preview does the following, depending on the target.
 | Target | Example | Action |
 |---|---|---|
 | A heading in the same document | `#2-usage` | Scrolls to the heading. |
-| A Markdown file in the project | `cli.md`, `../gui.md#4-settings` | Opens the file, and scrolls to the heading after `#`, if any. Files that are not in the file list are opened too. |
+| A document in the project | `cli.md`, `../gui.md#4-settings` | Opens the file, and scrolls to the heading after `#`, if any. Files that are not in the file list are opened too. |
 | A URL | `https://example.com` | Opens the URL in the default browser. |
 
-Headings get anchors by the same rules as on GitHub, so links that work on GitHub work in Fusen too. Relative paths are resolved from the directory of the current document, and paths starting with `/` from the project root. Image paths are resolved the same way; images outside the project are not shown, and images that change are reloaded. If the target file does not exist, is outside the project, or is not a Markdown file, an error is shown at the bottom of the window.
+Headings in Markdown get anchors by the same rules as on GitHub, so links that work on GitHub work in Fusen too. In AsciiDoc, `xref:other.adoc[]`, `<<other.adoc#id,text>>`, and `link:` to a document work the same way. Relative paths are resolved from the directory of the current document, and paths starting with `/` from the project root. Image paths are resolved the same way; images outside the project are not shown, and images that change are reloaded. If the target file does not exist, is outside the project, or is not a document, an error is shown at the bottom of the window.
 
 ### 2.1 Tabs
 
@@ -75,7 +77,7 @@ Each open document has a tab above the document, as in Zed.
 
 ### 2.2 Editing
 
-The edit view edits the Markdown source, with line numbers, syntax highlighting, and undo (⌘Z).
+The edit view edits the source, with line numbers, syntax highlighting, and undo (⌘Z).
 
 - Save with ⌘S (File > Save) or the Save button. Changes are not saved automatically. A tab with unsaved changes shows a dot instead of ×, and the pen button shows a dot in the other views.
 - The preview and source views show the file as saved, not the unsaved changes.
@@ -83,6 +85,37 @@ The edit view edits the Markdown source, with line numbers, syntax highlighting,
 - When the file changes outside Fusen (for example, an AI agent edits it) and there are no unsaved changes, the editor shows the new content. If there are unsaved changes, a bar asks whether to **Discard mine and reload** or **Keep mine**. Saving is refused until you choose, so the other change is not overwritten without you knowing.
 - Closing a tab or a window, or quitting Fusen (⌘Q), with unsaved changes asks for confirmation first.
 - Line endings (LF or CRLF) and the file's permissions are kept. Files that are not UTF-8 cannot be saved.
+
+### 2.3 AsciiDoc
+
+AsciiDoc files (`.adoc`, `.asciidoc`) are shown in the same views. The preview is rendered with Asciidoctor, which is loaded only when an AsciiDoc document is opened.
+
+- Header attribute entries (`:name: value`) and the author and revision lines after the title are shown as a two-column table above the title, like YAML front matter in Markdown.
+- The table of contents (`:toc:`) is shown after the text under the title, with the heading "Contents" (or the `:toc-title:`). A table of contents placed with `toc::[]` stays where it is.
+- `stem:[...]` and `latexmath:[...]`, and `[stem]` blocks with LaTeX (`:stem: latexmath`), are rendered with KaTeX. AsciiMath is shown as written.
+- `[source,mermaid]` and `[mermaid]` blocks are rendered as Mermaid diagrams. Other source blocks are highlighted.
+- Links to other documents (`xref:other.adoc[]`, `<<other.adoc#id,text>>`, and `link:`) open in Fusen like Markdown links (see the table above).
+- Raw HTML passed through (`++++` blocks and `pass:[]`) is sanitized: scripts, event handlers, and `javascript:` links are removed.
+- Only images in the project are shown. Images from URLs are left out, so that a document cannot send the contents of an included file to another site.
+- Section numbers (`:sectnums:`), appendix labels, and the captions of block titles ("Table 1.", "Figure 1.", "Example 1.", or a `caption=`) are shown as in Asciidoctor. A fusen on a numbered title quotes the title without its number.
+- The source and edit views show AsciiDoc as plain text, without syntax highlighting.
+
+#### 2.3.1 Includes
+
+`include::` lines are expanded in the preview.
+
+- Included files are read from the project only. Paths are resolved from the directory of the file that has the `include::` line. Absolute paths must be inside the project.
+- Hidden files, and files in hidden directories (such as `.env`, `.git/`, and `.fusen/`), URLs, files over 4 MiB, and files that are not UTF-8 are not read.
+- A file that cannot be read is shown as "Unresolved directive - include::<target>[] (<reason>)", unless the include has `opts=optional`.
+- `lines=`, `tag=`, `tags=`, and `leveloffset=` are supported.
+- Includes can be nested up to 64 levels. A file that includes itself is not read again.
+- The preview updates when an included file changes.
+
+A fusen on text from an included AsciiDoc document is added to that document, with its own fusen file and line numbers, so `fusen prompt` points at the right file.
+
+- The fusen form shows "in <path>" for a fusen that goes to an included document.
+- Fusen on included documents are shown in the including document too: highlighted in its preview, and listed in its fusen list after its own fusen, with "in <path>". They can be replied to, edited, closed, and deleted there; the changes go to the included document. Click Open on one to open the included document and select it there.
+- Text from an included file that is not a document, such as source code, belongs to the `include::` line. A fusen on it quotes that line of the including document.
 
 ## 3. Fusen
 
@@ -190,7 +223,7 @@ Adding and changing fusen and replies is saved automatically. Only edits to the 
 - Fusen are saved in `.fusen/` at the project root (see [Fusen Review Format v1](fusen-format/v1.md#11-location-and-naming)).
 - `.fusen/` is created when the first fusen is added.
 - When all fusen on a document are deleted, its fusen file is deleted too.
-- Markdown files are modified only when you save them in the edit view.
+- Documents are modified only when you save them in the edit view.
 - When a fusen file changes outside the window (by `fusen add`, `fusen close`, `fusen reply`, git, and so on), the view updates automatically.
 
 ## 6. Window

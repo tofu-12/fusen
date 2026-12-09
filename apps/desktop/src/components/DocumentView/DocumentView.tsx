@@ -1,9 +1,11 @@
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 
 import type { DocumentState } from "../../bindings/DocumentState";
+import type { IncludedFile } from "../../bindings/IncludedFile";
 import type { Kind } from "../../bindings/Kind";
 import type { NewAnchor } from "../../bindings/NewAnchor";
 import type { Located } from "../../lib/fusen";
+import { isAsciidoc } from "../../lib/documents";
 import type { LinkTarget } from "../../lib/links";
 import { kindOf, tint } from "../../lib/kinds";
 import type { EditState, ViewMode } from "../../lib/tabs";
@@ -18,8 +20,14 @@ const MODES: { mode: ViewMode; label: string; Icon: () => JSX.Element }[] = [
   { mode: "edit", label: "Edit", Icon: PenIcon },
 ];
 
-/** A selection that can become a fusen, and where to show the kind buttons. */
-export type PendingSelection = { anchor: NewAnchor; x: number; y: number };
+/** A document that an AsciiDoc document includes, to add a fusen to. */
+export type FusenTarget = { path: string; hash: string };
+
+/**
+ * A selection that can become a fusen, and where to show the kind buttons.
+ * `target` is set when the selection is in an included document.
+ */
+export type PendingSelection = { anchor: NewAnchor; target?: FusenTarget; x: number; y: number };
 
 export type ViewProps = {
   doc: DocumentState;
@@ -33,6 +41,12 @@ export type ViewProps = {
   anchorRequest: { id: string; nonce: number } | null;
   /** A link to another document or an external URL was clicked. */
   onFollowLink: (target: LinkTarget) => void;
+  /** Opens a document that this one includes, and selects a fusen on it. */
+  onOpenFusen: (path: string, id: string) => void;
+  /** The documents an AsciiDoc document includes, each time it is rendered. */
+  onIncludedChange: (documents: IncludedFile[]) => void;
+  /** Changes when fusen changed, to read the included documents again. */
+  reloadKey: number;
 };
 
 type Props = Omit<ViewProps, "doc" | "onSelection"> & {
@@ -42,7 +56,7 @@ type Props = Omit<ViewProps, "doc" | "onSelection"> & {
   canAddFusen: boolean;
   /** Starts a fusen on the whole document. */
   onAddDocumentFusen: () => void;
-  onAddFusen: (kind: string, anchor: NewAnchor) => void;
+  onAddFusen: (kind: string, anchor: NewAnchor, target?: FusenTarget) => void;
   mode: ViewMode;
   onModeChange: (mode: ViewMode) => void;
   /** The edit of the document, once edit mode has started. */
@@ -90,7 +104,7 @@ export default function DocumentView(props: Props) {
 
   const choose = (kind: string) => {
     if (!pending) return;
-    onAddFusen(kind, pending.anchor);
+    onAddFusen(kind, pending.anchor, pending.target);
     setPending(null);
     window.getSelection()?.removeAllRanges();
   };
@@ -167,6 +181,7 @@ export default function DocumentView(props: Props) {
               <div className="min-h-0 flex-1">
                 <EditView
                   key={doc.path}
+                  markdown={!isAsciidoc(doc.path)}
                   text={edit.text}
                   revision={edit.revision}
                   onChange={props.onEditChange}
