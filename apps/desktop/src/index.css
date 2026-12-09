@@ -58,7 +58,24 @@ body {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
-/* Nested tables in front matter (see src/lib/frontMatter.ts). */
+/* Front matter: keys in the first column, values in the second (see src/lib/frontMatter.ts). */
+.prose table.front-matter th {
+  @apply bg-neutral-50 text-left align-top font-semibold whitespace-nowrap dark:bg-neutral-800;
+  padding: 0.5em 0.75em;
+}
+
+.prose table.front-matter td {
+  vertical-align: top;
+  padding: 0.5em 0.75em;
+}
+
+.prose table.front-matter,
+.prose table.front-matter th,
+.prose table.front-matter td {
+  @apply border border-neutral-200 dark:border-neutral-700;
+}
+
+/* Nested tables in front matter. */
 .prose table.front-matter table {
   margin: 0;
 }
