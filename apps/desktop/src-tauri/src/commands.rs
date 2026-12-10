@@ -56,8 +56,9 @@ pub fn get_session(state: State<AppState>, webview: Webview) -> Option<SessionIn
 #[tauri::command]
 pub fn list_files(state: State<AppState>, webview: Webview) -> Result<Vec<FileEntry>> {
     with_project(&state, &webview, |project, session| {
+        let respect_gitignore = Config::load_default()?.respect_gitignore();
         Ok(project
-            .document_files(&session.target)
+            .document_files(&session.target, respect_gitignore)
             .into_iter()
             .map(|path| {
                 // An invalid fusen file should not hide the whole list; its
@@ -208,7 +209,12 @@ pub fn add_reply(
 pub fn copy_prompt(state: State<AppState>, webview: Webview) -> Result<bool> {
     let text = with_project(&state, &webview, |project, session| {
         let config = Config::load_default()?;
-        let docs = prompt::collect(project, &session.target, Filter::default())?;
+        let docs = prompt::collect(
+            project,
+            &session.target,
+            Filter::default(),
+            config.respect_gitignore(),
+        )?;
         let response = Response::from_setting(&config.response());
         Ok(prompt::render(
             &docs,

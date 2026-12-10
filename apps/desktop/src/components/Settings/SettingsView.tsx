@@ -36,6 +36,11 @@ const RESPONSES = [
   { value: "reply", label: "As replies to fusen" },
 ];
 
+const GITIGNORED = [
+  { value: "hide", label: "Hide" },
+  { value: "show", label: "Show" },
+];
+
 const inputClass =
   "w-full rounded border border-neutral-300 bg-transparent px-2 py-1 text-sm focus:border-sky-500 focus:outline-none dark:border-neutral-700";
 
@@ -325,6 +330,19 @@ export default function SettingsView({ settings, onSaved, onDirtyChange, onClose
             onReset={() => defaults && setDraft({ ...draft, theme: defaults.theme })}
           >
             <Segmented options={THEMES} value={draft.theme} onChange={(theme) => setDraft({ ...draft, theme })} />
+          </Item>
+
+          <Item
+            label="Files in .gitignore"
+            help="Whether documents excluded by .gitignore are shown in the file list and included in prompts. node_modules, target, .venv, venv, and __pycache__ are never shown."
+            canReset={!!defaults && draft.respectGitignore !== defaults.respectGitignore}
+            onReset={() => defaults && setDraft({ ...draft, respectGitignore: defaults.respectGitignore })}
+          >
+            <Segmented
+              options={GITIGNORED}
+              value={draft.respectGitignore ? "hide" : "show"}
+              onChange={(v) => setDraft({ ...draft, respectGitignore: v === "hide" })}
+            />
           </Item>
 
           <Item

@@ -7,6 +7,10 @@ use std::path::{Component, Path, PathBuf};
 use crate::error::{Error, Result};
 
 pub const FUSEN_DIR: &str = ".fusen";
+/// Directories that are always skipped when `.gitignore` is not respected,
+/// since they hold dependencies or build output, not the project's documents.
+pub const ALWAYS_SKIPPED_DIRS: [&str; 5] =
+    ["node_modules", "target", ".venv", "venv", "__pycache__"];
 const FUSEN_FILE_SUFFIX: &str = ".fusen.yaml";
 
 /// A project: the directory `fusen` runs in.
@@ -73,9 +77,11 @@ impl Project {
 
     /// The documents for a target, sorted by path.
     ///
-    /// Files excluded by `.gitignore` (and `.ignore`, the global gitignore),
-    /// `.git/`, and `.fusen/` are skipped.
-    pub fn document_files(&self, target: &Target) -> Vec<String> {
+    /// `.git/`, `.fusen/`, and files excluded by `.ignore` are always skipped.
+    /// If `respect_gitignore` is true, files excluded by `.gitignore` (and the
+    /// global gitignore, `.git/info/exclude`) are skipped too; if it is false,
+    /// those are listed, but `ALWAYS_SKIPPED_DIRS` are skipped instead.
+    pub fn document_files(&self, target: &Target, respect_gitignore: bool) -> Vec<String> {
         let dir = match target {
             Target::File(rel) => return vec![rel.clone()],
             Target::Dir(rel) => self.root.join(rel),
@@ -83,10 +89,18 @@ impl Project {
         let walker = ignore::WalkBuilder::new(&dir)
             .hidden(false)
             .require_git(false)
-            .filter_entry(|e| {
+            .git_ignore(respect_gitignore)
+            .git_global(respect_gitignore)
+            .git_exclude(respect_gitignore)
+            .filter_entry(move |e| {
+                if !e.file_type().is_some_and(|t| t.is_dir()) {
+                    return true;
+                }
                 let name = e.file_name();
-                !(e.file_type().is_some_and(|t| t.is_dir())
-                    && (name == ".git" || name == FUSEN_DIR))
+                let skipped = name == ".git"
+                    || name == FUSEN_DIR
+                    || (!respect_gitignore && ALWAYS_SKIPPED_DIRS.iter().any(|d| name == *d));
+                !skipped
             })
             .build();
         let mut files: Vec<String> = walker
@@ -210,6 +224,37 @@ mod tests {
         assert!(is_document(Path::new("a.asciidoc")));
         assert!(!is_document(Path::new("a.txt")));
         assert!(!is_document(Path::new("adoc")));
+    }
+
+    #[test]
+    fn document_files_can_include_gitignored_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for path in [
+            "a.md",
+            "notes/b.md",
+            "private/c.md",
+            "node_modules/pkg/README.md",
+            ".fusen/d.md",
+            "kept-out/e.md",
+        ] {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "x").unwrap();
+        }
+        fs::write(root.join(".gitignore"), "private/\nnode_modules/\n").unwrap();
+        fs::write(root.join(".ignore"), "kept-out/\n").unwrap();
+        let project = Project::new(root).unwrap();
+        let target = Target::Dir(String::new());
+
+        assert_eq!(
+            project.document_files(&target, true),
+            ["a.md", "notes/b.md"]
+        );
+        assert_eq!(
+            project.document_files(&target, false),
+            ["a.md", "notes/b.md", "private/c.md"]
+        );
     }
 
     #[test]

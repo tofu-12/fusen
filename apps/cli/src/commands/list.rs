@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use fusen_core::config::Config;
 use fusen_core::fusen::FusenFile;
 use fusen_core::fusen::id::short_ids;
 use fusen_core::project::Project;
@@ -14,7 +15,13 @@ const SUMMARY_LEN: usize = 60;
 pub fn run(path: &Path, outdated: bool, closed: bool) -> super::Result {
     let project = Project::current()?;
     let target = project.resolve(path)?;
-    let docs = prompt::collect(&project, &target, Filter { outdated, closed })?;
+    let respect_gitignore = Config::load_default()?.respect_gitignore();
+    let docs = prompt::collect(
+        &project,
+        &target,
+        Filter { outdated, closed },
+        respect_gitignore,
+    )?;
     if docs.is_empty() {
         eprintln!("No fusen to list.");
         return Ok(ExitCode::SUCCESS);

@@ -21,7 +21,7 @@
 
 ## 1. File list
 
-The left side of the window shows a tree of the documents in the project, Markdown files (`.md`) and AsciiDoc files (`.adoc`, `.asciidoc`), compared without case, and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)).
+The left side of the window shows a tree of the documents in the project, Markdown files (`.md`) and AsciiDoc files (`.adoc`, `.asciidoc`), compared without case, and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)). Directories are closed when the window opens; click a directory to open or close it. The directories that contain the open document are opened.
 
 The button with a folder tree at the bottom left of the window shows or hides the file list (see [6](#6-window)). The Copy prompt button at the bottom of the file list copies the prompt for the open fusen in the listed files to the clipboard, like `fusen prompt --copy` (see the [command reference](cli.md#25-fusen-prompt-path)). The Settings button below it opens the settings (see [4](#4-settings)). The version of Fusen is shown below it.
 
@@ -30,7 +30,7 @@ The button with a folder tree at the bottom left of the window shows or hides th
 | `fusen <dir>` | Documents under the directory | Shown |
 | `fusen <file>` | Only the file | Hidden |
 
-- Files excluded by `.gitignore` (including `.ignore` and the global gitignore), `.git/`, and `.fusen/` are not listed.
+- Files excluded by `.gitignore` (including `.ignore` and the global gitignore), `.git/`, and `.fusen/` are not listed. To list files excluded by `.gitignore`, set Files in .gitignore to Show in the settings (see [4](#4-settings)); `node_modules/`, `target/`, `.venv/`, `venv/`, and `__pycache__/` are then left out instead, and `.ignore` still applies.
 - Each file shows the number of its `open` fusen and, in yellow, the number of its `outdated` fusen. Counts of zero are not shown.
 - Added, deleted, and renamed files are reflected automatically.
 - If there are no documents, the file list says "No documents."
@@ -198,6 +198,7 @@ Changes take effect when you click Save. Each setting has a "Reset to default" b
 | Reply language | The language the AI replies in with `fusen prompt`. Choose one from the list, or choose Other… and enter it in English. | `English` |
 | AI responses | Where the AI answers each fusen with `fusen prompt`: In the chat, in its reply in the chat; or As replies to fusen, with `fusen reply` (see the [command reference](cli.md#253-output-format)). | In the chat |
 | Appearance | Light or Dark. | Light |
+| Files in .gitignore | Hide or Show: whether documents excluded by `.gitignore` are shown in the file list and included in the prompt of Copy prompt. `node_modules/`, `target/`, `.venv/`, `venv/`, and `__pycache__/` are never shown. The same as `files.respectGitignore` in `fusen config` (see the [command reference](cli.md#221-keys)). | Hide |
 | Fusen kinds | Add, edit, and delete kinds. Each kind has an ID, label, description, and color. The label defaults to the ID with its first letter capitalized. The ID cannot be changed after the kind is added, and the last kind cannot be deleted. | `comment`, `question`, `suggestion` |
 | Fusen kind color | Highlight color. Choose one of the options below, or choose any color with Custom. | Light blue |
 

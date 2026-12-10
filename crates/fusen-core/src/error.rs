@@ -30,6 +30,8 @@ pub enum Error {
     InvalidTheme(String),
     #[error("invalid response: {0}")]
     InvalidResponse(String),
+    #[error("invalid boolean: {0}")]
+    InvalidBoolean(String),
     #[error("no fusen with id: {id} in {file}")]
     NoFusenWithId { id: String, file: String },
     #[error("ambiguous id: {id} in {file}")]
@@ -80,7 +82,7 @@ impl Error {
                 Some("run fusen from a directory that contains this path".into())
             }
             Error::UnknownKey(_) => Some(
-                "available keys are user.name, prompt.language, prompt.response, appearance.theme, kinds.<id>.label, kinds.<id>.description, kinds.<id>.color"
+                "available keys are user.name, prompt.language, prompt.response, appearance.theme, files.respectGitignore, kinds.<id>.label, kinds.<id>.description, kinds.<id>.color"
                     .into(),
             ),
             Error::InvalidKindId(_) => Some(
@@ -88,6 +90,7 @@ impl Error {
             ),
             Error::InvalidTheme(_) => Some("use light or dark".into()),
             Error::InvalidResponse(_) => Some("use chat or reply".into()),
+            Error::InvalidBoolean(_) => Some("use true or false".into()),
             Error::InvalidColor(_) => Some("use the #rrggbb format, for example #87ceeb".into()),
             Error::AppNotFound => Some(
                 "install Fusen.app in /Applications, or set FUSEN_APP to its executable".into(),

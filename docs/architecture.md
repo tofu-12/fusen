@@ -128,7 +128,7 @@ fusen/
 | Atomic file writes | `tempfile` |
 | Errors | `thiserror` |
 | docHash | `sha1` |
-| Document discovery | `ignore`, which respects `.gitignore` |
+| Document discovery | `ignore`, which respects `.gitignore` unless `files.respectGitignore` is `false` |
 | Clipboard (`--copy`) | `arboard` |
 | TypeScript type generation | `ts-rs` |
 

@@ -148,7 +148,11 @@ export default function MainWindow() {
       api.onDocumentChanged((path) => {
         if (path === currentPathRef.current) loadDoc(path);
       }),
-      api.onSettingsChanged(loadSettings),
+      api.onSettingsChanged(() => {
+        loadSettings();
+        // files.respectGitignore changes which files are listed.
+        loadFiles();
+      }),
       api.onShowSettings(() => setShowSettings(true)),
     ];
     return () => {
