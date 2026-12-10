@@ -12,4 +12,8 @@ response: string,
 /**
  * `light` or `dark`.
  */
-theme: string, kinds: Array<Kind>, };
+theme: string, 
+/**
+ * Whether files excluded by `.gitignore` are left out of the file list.
+ */
+respectGitignore: boolean, kinds: Array<Kind>, };

@@ -60,6 +60,8 @@ pub struct Settings {
     pub response: String,
     /// `light` or `dark`.
     pub theme: String,
+    /// Whether files excluded by `.gitignore` are left out of the file list.
+    pub respect_gitignore: bool,
     pub kinds: Vec<Kind>,
 }
 
@@ -102,6 +104,7 @@ enum Key<'a> {
     Language,
     Response,
     Theme,
+    RespectGitignore,
     Kinds,
     Kind(&'a str),
     KindField(&'a str, &'a str),
@@ -115,6 +118,7 @@ impl<'a> Key<'a> {
             ["prompt", "language"] => Key::Language,
             ["prompt", "response"] => Key::Response,
             ["appearance", "theme"] => Key::Theme,
+            ["files", "respectGitignore"] => Key::RespectGitignore,
             ["kinds"] => Key::Kinds,
             ["kinds", id] => Key::Kind(id),
             ["kinds", id, field] if KIND_FIELDS.contains(field) => Key::KindField(id, field),
@@ -233,6 +237,16 @@ impl Config {
             .to_string()
     }
 
+    /// Whether files excluded by `.gitignore` are left out of the file list
+    /// and `fusen prompt`/`fusen list` for a directory. Defaults to true.
+    pub fn respect_gitignore(&self) -> bool {
+        self.map
+            .get("files")
+            .and_then(|f| f.get("respectGitignore"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    }
+
     /// The kinds in use, in order. The built-in kinds if there are none.
     pub fn kinds(&self) -> Vec<Kind> {
         let kinds: Vec<Kind> = self
@@ -260,6 +274,7 @@ impl Config {
             language: self.language(),
             response: self.response(),
             theme: self.theme(),
+            respect_gitignore: self.respect_gitignore(),
             kinds: self.kinds(),
         }
     }
@@ -278,6 +293,7 @@ impl Config {
                 "user": { "name": self.user_name() },
                 "prompt": { "language": self.language(), "response": self.response() },
                 "appearance": { "theme": self.theme() },
+                "files": { "respectGitignore": self.respect_gitignore() },
                 "kinds": kinds_json(),
             }));
         };
@@ -292,6 +308,7 @@ impl Config {
             Key::Language => json!(self.language()),
             Key::Response => json!(self.response()),
             Key::Theme => json!(self.theme()),
+            Key::RespectGitignore => json!(self.respect_gitignore()),
             Key::Kinds => kinds_json(),
             Key::Kind(id) => kind_json(&find_kind(id)?),
             Key::KindField(id, field) => kind_json(&find_kind(id)?)
@@ -317,6 +334,12 @@ impl Config {
                     return Err(Error::InvalidTheme(value.to_string()));
                 }
                 set_in(&mut self.map, "appearance", "theme", value);
+            }
+            Key::RespectGitignore => {
+                let value = value
+                    .parse()
+                    .map_err(|_| Error::InvalidBoolean(value.to_string()))?;
+                self.set_respect_gitignore(value);
             }
             Key::KindField(id, field) => {
                 if field == "color" && !is_valid_color(value) {
@@ -345,6 +368,7 @@ impl Config {
             Key::Language => unset_in(&mut self.map, "prompt", "language"),
             Key::Response => unset_in(&mut self.map, "prompt", "response"),
             Key::Theme => unset_in(&mut self.map, "appearance", "theme"),
+            Key::RespectGitignore => unset_in(&mut self.map, "files", "respectGitignore"),
             Key::Kinds => {
                 self.map.shift_remove("kinds");
                 self.normalize_kinds();
@@ -386,6 +410,7 @@ impl Config {
             return Err(Error::InvalidTheme(settings.theme.clone()));
         }
         set_in(&mut self.map, "appearance", "theme", &settings.theme);
+        self.set_respect_gitignore(settings.respect_gitignore);
         let old = self.kinds_map_mut().clone();
         let mut kinds = Map::new();
         for kind in &settings.kinds {
@@ -404,6 +429,20 @@ impl Config {
         }
         self.map.insert("kinds".into(), Value::Object(kinds));
         Ok(())
+    }
+
+    fn set_respect_gitignore(&mut self, value: bool) {
+        let files = self
+            .map
+            .entry("files")
+            .or_insert_with(|| Value::Object(Map::new()));
+        if !files.is_object() {
+            *files = Value::Object(Map::new());
+        }
+        files
+            .as_object_mut()
+            .unwrap()
+            .insert("respectGitignore".into(), json!(value));
     }
 
     /// The `kinds` object, created from the built-in kinds if it is not set,

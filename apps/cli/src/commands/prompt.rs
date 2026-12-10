@@ -16,7 +16,12 @@ pub fn run(
     let project = Project::current()?;
     let target = project.resolve(path)?;
     let config = Config::load_default()?;
-    let docs = prompt::collect(&project, &target, Filter { outdated, closed })?;
+    let docs = prompt::collect(
+        &project,
+        &target,
+        Filter { outdated, closed },
+        config.respect_gitignore(),
+    )?;
     let response = Response::from_setting(&response.unwrap_or_else(|| config.response()));
     let Some(text) = prompt::render(&docs, &config.kinds(), &config.language(), response) else {
         eprintln!("No fusen to include in the prompt.");

@@ -58,10 +58,16 @@ pub struct PromptDocument {
 }
 
 /// Collects the documents and fusen for a target, in prompt order.
-/// Documents with no selected fusen are left out.
-pub fn collect(project: &Project, target: &Target, filter: Filter) -> Result<Vec<PromptDocument>> {
+/// Documents with no selected fusen are left out. `respect_gitignore` is
+/// passed to `Project::document_files`.
+pub fn collect(
+    project: &Project,
+    target: &Target,
+    filter: Filter,
+    respect_gitignore: bool,
+) -> Result<Vec<PromptDocument>> {
     let mut docs = Vec::new();
-    for path in project.document_files(target) {
+    for path in project.document_files(target, respect_gitignore) {
         let Some(file) = FusenFile::read(&project.fusen_path(&path))? else {
             continue;
         };

@@ -83,7 +83,7 @@ fusen add docs/spec.md "Mention that PKCE is required." --lines 5
 - Fusen on any text selection, or on a whole document
 - Fusen kinds (`comment`, `question`, `suggestion`, or your own) with descriptions that tell the AI how to handle them
 - Open, outdated, and closed states: see which fusen were added before the document last changed
-- File list of every Markdown and AsciiDoc file in the project, with open fusen counts (respects `.gitignore`)
+- File list of every Markdown and AsciiDoc file in the project, with open fusen counts (respects `.gitignore`, which can be turned off in the settings or with `fusen config files.respectGitignore false`)
 - Prompt output for AI agents, filtered by status and freshness, to stdout or the clipboard
 - Fusen are stored separately in `.fusen/`: your documents change only when you edit and save them yourself
 

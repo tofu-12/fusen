@@ -198,6 +198,7 @@ let settings: Settings = {
   language: "English",
   response: "chat",
   theme: "light",
+  respectGitignore: true,
   kinds: [
     { id: "comment", label: "Comment", description: "Feedback on the document.", color: "#87ceeb" },
     { id: "question", label: "Question", description: "A question about the document.", color: "#ffd166" },
@@ -308,6 +309,7 @@ export function installMockBackend() {
           language: "English",
           response: "chat",
           theme: "light",
+          respectGitignore: true,
           kinds: [
             { id: "comment", label: "Comment", description: "Feedback on the document.", color: "#87ceeb" },
             { id: "question", label: "Question", description: "A question about the document.", color: "#87ceeb" },

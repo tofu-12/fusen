@@ -119,6 +119,7 @@ fusen config kinds.typo.label Typo
 | `prompt.language` | The language the AI replies in. Used for `{language}` in `fusen prompt`. | `English` |
 | `prompt.response` | How the AI responds to each fusen in `fusen prompt`: `chat` (in its reply in the chat) or `reply` (as a reply to the fusen, with `fusen reply`). See [2.5.3](#253-output-format). | `chat` |
 | `appearance.theme` | Appearance of the Fusen window: `light` or `dark`. | `light` |
+| `files.respectGitignore` | Whether files excluded by `.gitignore` are left out of the file list of the Fusen window and of `fusen list` and `fusen prompt` for a directory: `true` or `false`. With `false`, they are included, but `node_modules/`, `target/`, `.venv/`, `venv/`, and `__pycache__/` are always left out. `.ignore` is respected either way. | `true` |
 | `kinds.<id>.label` | Display name of the fusen kind. | `<id>` with its first letter capitalized (`Typo` for `typo`) |
 | `kinds.<id>.description` | Description of the fusen kind. | None |
 | `kinds.<id>.color` | Highlight color of the fusen kind in the Fusen window, as `#rrggbb`. Shown at 75% transparency. | `#87ceeb` (light blue) |
@@ -219,7 +220,7 @@ The argument determines which documents are included.
 | `fusen prompt <dir>` | Documents under the directory that have matching fusen |
 | `fusen prompt <file>` | The file |
 
-Documents are found the same way as in the file list of the Fusen window; files excluded by `.gitignore` are skipped.
+Documents are found the same way as in the file list of the Fusen window; files excluded by `.gitignore` are skipped, unless `files.respectGitignore` is `false` (see [2.2.1](#221-keys)).
 If no fusen match, nothing is written and a message is shown instead.
 
 #### 2.5.2 Options
@@ -450,11 +451,12 @@ When an error occurs, `fusen` prints a message and exits. The Fusen window does 
 | `not a Markdown or AsciiDoc file: <path>` | `fusen show`, `fusen close`, `fusen reopen`, `fusen reply`, or `fusen add` was given a directory. These commands work only with Markdown and AsciiDoc files. |
 | `path is outside the project root: <path>`<br>`hint: run fusen from a directory that contains this path` | The project root is the directory `fusen` is run from. Files outside it cannot be used. |
 | `Fusen.app not found`<br>`hint: install Fusen.app in /Applications, or set FUSEN_APP to its executable` | `fusen <path>` could not find Fusen.app in `/Applications` or `~/Applications`. |
-| `unknown key: <key>`<br>`hint: available keys are user.name, prompt.language, prompt.response, appearance.theme, kinds.<id>.label, kinds.<id>.description, kinds.<id>.color` | Only the keys listed in [Keys](#221-keys) can be set. |
+| `unknown key: <key>`<br>`hint: available keys are user.name, prompt.language, prompt.response, appearance.theme, files.respectGitignore, kinds.<id>.label, kinds.<id>.description, kinds.<id>.color` | Only the keys listed in [Keys](#221-keys) can be set. |
 | `no such kind: <id>`<br>`hint: run fusen config kinds to see the kinds` | `fusen config kinds.<id>` or `fusen add --kind` was given a kind that is not defined. |
 | `invalid kind id: <id>`<br>`hint: use lowercase letters, digits, "-" and "_" (up to 32 characters)` | Kind IDs can contain only lowercase letters, digits, `-`, and `_`, up to 32 characters. |
 | `invalid theme: <value>`<br>`hint: use light or dark` | `appearance.theme` must be `light` or `dark`. |
 | `invalid response: <value>`<br>`hint: use chat or reply` | `prompt.response` must be `chat` or `reply`. |
+| `invalid boolean: <value>`<br>`hint: use true or false` | `files.respectGitignore` must be `true` or `false`. |
 | `invalid color: <value>`<br>`hint: use the #rrggbb format, for example #87ceeb` | Colors must be `#` followed by six hexadecimal digits. |
 | `no fusen with id: <id> in <file>` | No fusen on the document has an ID starting with the given value. |
 | `ambiguous id: <id> in <file>`<br>`hint: matches <id>, <id>` | The shortened ID matches more than one fusen on the document. Use a longer prefix. |
