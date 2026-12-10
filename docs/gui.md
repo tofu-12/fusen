@@ -21,7 +21,7 @@
 
 ## 1. File list
 
-The left side of the window shows a tree of the documents in the project, Markdown files (`.md`) and AsciiDoc files (`.adoc`, `.asciidoc`), compared without case, and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)).
+The left side of the window shows a tree of the documents in the project, Markdown files (`.md`) and AsciiDoc files (`.adoc`, `.asciidoc`), compared without case, and the directories that contain them. Click a file to open it in a preview tab, and double-click it to open it in a tab that stays (see [2.1](#21-tabs)). Directories are closed when the window opens; click a directory to open or close it. The directories that contain the open document are opened.
 
 The button with a folder tree at the bottom left of the window shows or hides the file list (see [6](#6-window)). The Copy prompt button at the bottom of the file list copies the prompt for the open fusen in the listed files to the clipboard, like `fusen prompt --copy` (see the [command reference](cli.md#25-fusen-prompt-path)). The Settings button below it opens the settings (see [4](#4-settings)). The version of Fusen is shown below it.
 

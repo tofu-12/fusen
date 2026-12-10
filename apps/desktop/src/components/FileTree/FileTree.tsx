@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { FileEntry } from "../../bindings/FileEntry";
 
@@ -34,10 +34,19 @@ type Props = {
 
 export default function FileTree({ files, current, onOpen, onPin }: Props) {
   const tree = useMemo(() => buildTree(files), [files]);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Directories start closed. Only the ones the user opens, and those that
+  // contain the current document, are open.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!current) return;
+    const parts = current.split("/").slice(0, -1);
+    const ancestors = parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+    setExpanded((e) => (ancestors.every((a) => e.has(a)) ? e : new Set([...e, ...ancestors])));
+  }, [current]);
 
   const toggle = (path: string) =>
-    setCollapsed((c) => {
+    setExpanded((c) => {
       const next = new Set(c);
       if (next.has(path)) next.delete(path);
       else next.add(path);
@@ -57,10 +66,10 @@ export default function FileTree({ files, current, onOpen, onPin }: Props) {
             style={{ paddingLeft: 8 + depth * 12 }}
             onClick={() => toggle(d.path)}
           >
-            <span className="w-3 text-xs text-neutral-400">{collapsed.has(d.path) ? "▸" : "▾"}</span>
+            <span className="w-3 text-xs text-neutral-400">{expanded.has(d.path) ? "▾" : "▸"}</span>
             <span className="truncate">{d.name}</span>
           </button>
-          {!collapsed.has(d.path) && renderDir(d, depth + 1)}
+          {expanded.has(d.path) && renderDir(d, depth + 1)}
         </div>
       ))}
       {dir.files.map((f) => (
